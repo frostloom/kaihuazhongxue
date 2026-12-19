@@ -177,11 +177,20 @@ function gate(o){
   }
  }
 }
+// 知行楼屋面：西端天文台穹顶与条形采光带（z19 卫星图与校方宣传照）。
+function labTop(){
+ const ht=20.4,cx=10.5,cy=-192.3
+ tube(cx,cy,ht-.06,2.32,2.32,.5,0xdfe2de,20)
+ for(const [k,r] of [[0,2.24],[1,1.95],[2,1.55],[3,1.05],[4,.52]])tube(cx,cy,ht+.44+k*.3,r,r+.03,.31,k%2?0xeef0ec:0xd8dcd8,20)
+ tube(cx,cy,ht+1.9,.24,.12,.22,0x9aa3a3,10)
+ for(const [x0,x1,y] of [[14,41,-195.7],[14,39.5,-193.9],[15,41,-192.1],[17,36,-187.3],[15.5,33,-185.3],[18,37,-183.3]])
+  box((x0+x1)/2,y,ht+.13,x1-x0,1.45,.32,0xe7e9e4)
+}
 export function architecture(){
  for(let o of buildings){
   if(o.cat==='gate'){gate(o);continue}
   group(o.name)
-  if(o.cat==='teaching')classrooms(o,frame,word)
+  if(o.cat==='teaching'){classrooms(o,frame,word);if(o.id==='lab')labTop()}
   else if(o.cat==='spine')spine(o,frame,word)
   else if(o.cat==='bridge')links(o)
   else if(o.cat==='gym')arena(o)
@@ -201,11 +210,13 @@ function frame(a,b){
 function walls(o){
  let {pts:p,floors:f,h,elev:z,cat:k,id}=o
  const isDorm=k==='dorm',isLib=k==='library',isFood=k==='canteen',isArt=k==='art'
- const ht=z+h, bg=isFood?0xe7e6bd:isDorm?0xddd7bf:isLib?0xe5e2d7:0xe6e2d6
+ const ht=z+h, bg=isFood?0xc3cbb6:isDorm?0xe9e4cf:isLib?0xe5e2d7:0xe6e2d6
  const levels=isFood?[0,4.2,8.1,12.6]:Array.from({length:f+1},(_,j)=>j*h/f)
  let base=z-1.35
  if(isDorm&&[2,3,5,6].includes(+id[1]))base=z-2.5
- slab(p,base,ht,bg,roof)
+ // 思源楼改造图：西区为原砖红色面砖屋面，东区为浅灰屋面（卫星图可见成排集热板）。
+  const roofC=isFood&&id==='food2'?0x9b5c4c:isFood?0xa7aca5:isDorm?0xbcbcb0:roof
+ slab(p,base,ht,bg,roofC)
  for(let [a,b] of edges(p)){
   let F=frame(a,b),{L,A,X,Y,P,B,Q}=F
   if(L<.12)continue
@@ -213,6 +224,33 @@ function walls(o){
   B(L/2,-.087,ht+.91,L+.12,.35,.105,white)
   if(L<2)continue
   const long=L>24
+  // 公寓山墙端：实墙、成组带形窗、角部开敞阳台和楼名牌（据 20/21 号实拍）。
+  if(isDorm&&((X>.45&&X<.97&&Y>.3&&Y<.75&&L>11)||(X<.05&&X>-.05&&Y<-.95&&L>7&&L<12))){
+   const fh=h/f, w=Math.min(2,L*.16), uu=L*.82
+   for(let j=2;j<f;j++){
+    const mid=z+levels[j]+1.95
+    B(L*.36,.035,mid,L*.36,2.05,1.12,0x707a76)
+    Q(L*.36,.085,mid,L*.36-.16,.96,pick([0x5a727c,0x4d6670,0x44596a]))
+    Q(L*.36,.105,mid,.07,.98,0xc0c3bb)
+   }
+   for(let j=1;j<f;j++){
+    const floor=z+levels[j]
+    Q(uu,.04,floor+1.62,w,fh-.56,0x2e3d45)
+    B(uu,.1,floor+1.1,w+.12,.09,.08,railing)
+    B(uu,.1,floor+.85,w+.12,.052,.045,railing)
+    for(let k=0;k<6;k++)Q(uu-w/2+(k+.5)*w/6,.08,floor+.95,.032,.34,railing)
+   }
+   for(const s of [-1,1])B(uu+s*(w/2+.17),.09,z+h/2,.34,.36,h,ivory)
+   Q(L*.36,.06,z+1.42,2.1,2.72,0x3d4f55)
+   ;[...o.name.slice(0,3)].forEach((t,i)=>word(t,...P(L*.36+(i-1)*.88,.11),ht-.42,.7,A,0x3d4444,1.2))
+   const bw=Math.min(5.4,L*.36), bz=z+levels[3]+.7
+   B(L*.36,.06,bz,bw+.24,.1,1.56,0x8c9894)
+   B(L*.36,.095,bz,bw,.13,1.36,0xe3e9e6)
+   word('崇理尚文厚德砺学',...P(L*.36,.17),bz+.32,.22,A,0x2e6f86,1.06)
+   word('浙江省开化中学',...P(L*.36,.17),bz-.04,.205,A,0x3e8a6c,1.1)
+   B(L*.36,.17,bz-.48,bw*.88,.03,.075,0x5aa08f)
+   continue
+  }
   let balcony=isDorm&&X>.55&&L>10
   const gallery=(isDorm&&X<-.72&&long)||(isFood&&X<-.72&&L>28)
   let depth=gallery?1.68:balcony?1.42:.26
@@ -259,8 +297,15 @@ function walls(o){
      B(u,depth/2,floor-.024,width,depth,.19,white)
      B(u-width/2,depth/2,floor+fh/2,.16,depth,fh,ivory)
      B(u+width*.36,depth*.53,floor+fh/2,.18,depth*.9,fh,0xd0cebd)
+     // 公寓南立面东段密排白色竖向格栅（实拍 20/21 号）。
+     if(isDorm&&L>30&&i>=Math.floor(n*.42))
+      for(let k=0;k<7;k++)B(u-width*.43+k*width*.86/6,depth+.09,floor+fh*.5+.03,.085,.3,fh-.34,ivory)
     }
    }
+  }
+  if(isFood&&L>14&&!gallery){
+   // 思源楼改造图：浅墨绿色墙面之间夹砖红色面砖壁柱。
+   for(let i=0;i<=n;i+=2)B(.13+width*i,.03,z+(ht-z)/2,.58,.28,ht-z,0xa55843)
   }
   if((isDorm||isFood)&&L>14){
    for(let u of [1.04,L-1.04,...(L>48?[L*.498]:[])]){
@@ -270,41 +315,38 @@ function walls(o){
     for(let dh of levels.slice(0,-1))B(u,d,z+dh+1.35,.17,.17,.04,0x8b8c84)
    }
   }
-  if(isDorm&&balcony&&long){
-   for(let i=0;i<n;i+=2){
-    const u=.13+(i+.75)*width
-    for(let j=1;j<f;j++){
-     let y=z+levels[j]+.63
-     B(u,depth-.365,y-.39,1.15,.63,.095,0xcac7b9)
-     B(u,depth-.365,y,1.01,.42,.67,0xd7d8d0)
-     Q(u-.1,depth-.15,y,.6,.52,0x5c6866)
-     for(let b=-3;b<=3;b++)Q(u-.1,depth-.143,y+b*.071,.61,.021,0xc5c9c6)
-    }
-   }
-  }
   if(long||gallery||balcony){
    for(let i=0;i<=n;i++){
     const u=.13+width*i,t=gallery?.43:balcony?.21:.29
     B(u,depth-.1,z+h/2,t,balcony?.28:gallery?.5:.25,h,ivory)
    }
    if(isDorm&&balcony&&L>31){
-    B(L-1.46,depth+.016,z+h-3.6,2.51,.39,8.6,0xa9543c)
-    for(let j=0;j<4;j++)word(o.name[j],...P(L-1.46,depth+.237),z+h-.85-j*1.75,1.24,A,0xfff6d7)
-    B(L-3.8,-4.8,ht+1.45,6.9,6.2,2.98,ivory)
-    B(L-3.8,-4.8,ht+2.96,7.52,6.75,.26,white)
     if(base<z-2)for(let i=0;i<n;i++)Q((i+.5)*L/n,.06,z-1.18,L/n-.39,2.07,0x4b5758)
+    if(id==='d2'||id==='d5'){
+     // 屋面白色开敞构架（实拍 21 号图远处屋顶）。
+     const a=L*.3,b=L*.6,d0=-2.6,d1=-7.4,top=ht+2.3
+     for(const u of [a,b])for(const d of [d0,d1])B(u,d,ht+1.15,.36,.36,2.3,ivory)
+     for(const d of [d0,d1])B((a+b)/2,d,top+.15,b-a+.7,.34,.3,ivory)
+     for(const u of [a,b])B(u,(d0+d1)/2,top+.36,.34,d0-d1+.7,.26,white)
+     for(let k=1;k<5;k++)B(a+(b-a)*k/5,(d0+d1)/2,top+.12,.2,d0-d1,.2,ivory)
+    }
    }
    if(isArt&&X>.56&&L>46){
     for(let dh of [0,1.13])rod(P(1,1.6,z+dh),P(L-1,1.6,z+4.95+dh),dh?.067:.26,dh?railing:stone)
     for(let i=0;i<46;i++)B(1+i*(L-2)/46,1,z+4.95*i/46,(L-2)/46,2,.23,ivory)
    }
   }
-  if((id==='art'&&X>.67&&L>30)||(isFood&&id==='food3'&&X>.95&&L>29)){
+  if(id==='art'&&X>.67&&L>30){
     const u=width*.56+.13,plate=width*.96
-    B(u,.47,ht-3.65,plate,.38,9.12,id==='art'?0x99634e:brick)
+    B(u,.47,ht-3.65,plate,.38,9.12,0x99634e)
     ;[...o.name.slice(0,3)].forEach((t,i)=>word(t,...P(u,.68),ht-1.12-i*2.38,1.53,A,0xfff2cd))
     B(L/2,1.27,z+3.55,min(L*.36,10),3,.27,ivory)
     for(let r=0;r<3;r++)B(L/2,2-r*.23,z+.05+r*.105,9-r*.18,4-r*.46,.13,stone)
+  }
+  if(isFood&&id==='food3'&&X>.95&&L>29){
+   // 南立面入口挑檐与台阶（改造图）。原竖幅红底楼名在实拍与图纸中均无依据，予以移除。
+   B(L/2,1.27,z+3.55,min(L*.3,9),3,.27,ivory)
+   for(let r=0;r<3;r++)B(L/2,2-r*.23,z+.05+r*.105,8-r*.18,4-r*.46,.13,stone)
   }
  }
  if(k==='teacher'){
@@ -317,9 +359,32 @@ function walls(o){
   box(-147,-10,ht+1.9,8.7,5.6,3.8,0xd9d8cd,.12)
   box(-147,-10,ht+3.89,9,6,.21,ivory,.12)
  }
- if(isFood&&id==='food3')for(let i=0;i<4;i++){
-  box(70+i*6,12,ht+.76,3.8,2.4,1.45,0xc7cbbe)
-  tube(70+i*6,12,ht+1.48,.83,.83,.08,graphite)
+ // 思源楼屋面（z19 卫星图）：西区北翼条带为蓝色/砖红色彩钢屋面；
+ // 东区为成排白色彩光板/集热板，中部与东端留有检修通道和露台。
+ if(isFood&&id==='food2'){
+  box(69.2,30.35,ht+.12,15.6,6.0,.24,0x3c6db0)
+  box(66.6,30.35,ht+.25,5.4,3.6,.08,0x6c9fd6)
+  box(79.4,30.35,ht+.12,3.9,6.0,.24,0x9b5c4c)
+  box(69.2,27.45,ht+.16,15.8,.22,.3,0x2f5c9a)
+  box(79.4,27.45,ht+.14,4.1,.2,.26,0x8a4f41)
+ }
+ if(isFood&&id==='food3'){
+  const rows=14,y0=-8.9,pitch=2.52
+  for(let i=0;i<rows;i++){
+   const y=y0+i*pitch
+   // 西列
+   for(const [x0,x1] of (i>=8&&i<=10?[[76.6,84.3]]:[[61.4,84.3]])){
+    box((x0+x1)/2,y,ht+.2,x1-x0,1.4,.36,0xe8e9e1)
+    box((x0+x1)/2,y-.82,ht+.06,x1-x0,.72,.1,0x5c6461)
+   }
+   // 东列（北端为屋面露台，不设板列）
+   if(i>=10)continue
+   for(const [x0,x1] of [[86.6,90.4],[92.3,104.1]]){
+    box((x0+x1)/2,y,ht+.2,x1-x0,1.4,.36,0xe8e9e1)
+    box((x0+x1)/2,y-.82,ht+.06,x1-x0,.72,.1,0x5c6461)
+   }
+  }
+  box(97.2,22.2,ht+.05,13.2,7.6,.1,0xc4c6bd)
  }
 }
 function links(o){

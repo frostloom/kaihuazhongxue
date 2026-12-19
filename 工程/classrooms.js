@@ -346,13 +346,19 @@ function gateWings(o,frame,word){
   const turn=side(6)
   turn.B(3.63,.046,10.31,6.988,.196,20.74,rust)
   for(let i=0;i<5;i++){
+   // 二、三层东段为开敞柱廊（2021 年校门实拍：白柱深梁、内退玻璃与栏杆）。
+   const open=i===1||i===2
    windowBay(turn,3.237,.178,floors[i]+2.164,2.16,2.54,2)
    windowBay(turn,12.051,.04,floors[i]+2.211,5.61,2.581,5)
    windowBay(turn,20.35,.04,floors[i]+2.211,5.61,2.581,5)
+   if(open)for(const t of [12.051,20.35]){
+    turn.B(t,.2,floors[i]+1.1,5.3,.1,.085,ink)
+    turn.B(t,.2,floors[i]+.84,5.3,.06,.05,ink)
+    for(const k of [-2.6,0,2.6])turn.B(t+k,.2,floors[i]+1.05,.34,.34,2.1,white)
+   }
   }
   for(let t of [7.28,16.273,25.61,turn.L-.261])turn.B(t,.168,10.16,.437,.51,20.614,white)
   for(let f of [4.8,8.7,12.6,16.5])turn.B(17.9,.065,f-.23,21.54,.25,.458,white)
-  for(let f of [7.476,11.328])for(let t of [19.58,24.32])louver(turn,t,.165,f,3.868,1.296)
   turn.B(10.479,-3.742,22.38,4.928,6.98,3.96,white)
   turn.B(10.479,-3.742,24.37,5.053,7.17,.17,cap)
  }else{
