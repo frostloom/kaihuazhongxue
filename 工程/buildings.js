@@ -1,0 +1,266 @@
+import {boulevard} from './boulevard.js'
+import {library} from './library.js'
+import calligraphy from './calligraphy.json'
+import {spine} from './spine.js'
+import {classrooms,entrance} from './classrooms.js'
+import {landmarks} from './landmarks.js'
+import {pavilion} from './pavilion.js'
+import titles from './titles.json'
+import {box,beam,face,edges,tube,slab,rod,pi,abs,cos,sin,round,rand,hypot,atan2,min,max,group,unit,pick,mix,sub,add,ring} from './mesh.js'
+import {ShapeUtils,Vector2} from 'three'
+import site from './terrain.json'
+import buildings from '../考据/cad/buildings.json'
+
+const ivory=0xefece1, white=0xfffdf4, stone=0xbab7aa, brick=0xae5941, railing=0x344551, graphite=0x56616a
+const glass=[0x456273,0x577787,0x486b79,0x62747a,0x435863,0x53676b],roof=0x879195
+const glyphs={}
+function word(str,x,y,z,size,angle,colour,spacing=1.15,brush=false){
+ const dx=cos(angle),dy=sin(angle)
+ Array.from(str).forEach((ch,i)=>{
+  const key=(brush?'ink':'')+ch
+  let tris=glyphs[key]
+  if(!tris){
+   tris=[]
+   for(const poly of (brush&&calligraphy[ch])||titles[ch]||site.chars[ch]||[]){
+    const [outer,...holes]=poly.map(loop=>loop.map(p=>new Vector2(...p)))
+    const points=[outer,...holes].flat()
+    for(let tri of ShapeUtils.triangulateShape(outer,holes))tris.push(tri.map(j=>points[j]))
+   }
+   glyphs[key]=tris
+  }
+  for(let tri of tris)face(tri.map(p=>{
+   const u=((i-(str.length-1)/2)*spacing+p.x)*size
+   return [x+dx*u,y+dy*u,z+p.y*size]
+  }),colour)
+ })
+}
+
+function arena(o){
+ let circle=o.id==='rotunda',p=o.pts,h=o.elev+o.h
+ slab(p,.3,h-.58,0xdedfd6)
+ for(let [a,b] of edges(p)){
+  const {L,B,Q}=frame(a,b)
+  if(L<.58)continue
+  if(!circle&&L>120){
+   // East elevation photographed from the sports field. Clearstory above a recessed colonnade.
+   const w=L/17
+   B(L/2,.054,8.17,L,.174,15.25,0xedeae1)
+   for(let i=0;i<17;i++){
+    let u=(i+.5)*w
+    for(let z of i?[1.98,6.12,10.22]:[6.12]){
+     B(u,.15,z,w-.46,.13,3.26,0x777672)
+     for(let k=0;k<8;k++){
+      const x=u+((k+.5)/8-.5)*(w-.61)
+      Q(x,.232,z,(w-.61)/8-.049,3.07,pick([0x516271,0x435567,0x45596c]))
+      Q(x,.244,z+.649,(w-.61)/8,.042,0xb0b5b7)
+     }
+     B(u,.27,z-1.65,w-.35,.45,.127,white)
+    }
+   }
+   for(let i=0;i<=8;i++){
+    let u=(4.5+i)*w
+    B(u,2.18,7.47,.26,4.36,.34,white)
+    B(u,4.26,3.97,.53,.53,7.14,white)
+   }
+   B(8.5*w,4.23,7.51,w*8+.54,.57,.48,white)
+   B(8.5*w,4.21,7.12,w*8+.54,.3,.14,stone)
+   continue
+  }
+  const bays=max(1,round(L/4.5))
+  for(let i=0;i<bays;i++){
+   let w=L/bays,u=(i+.5)*w
+   Q(u,.052,circle?8.7:8.5,w-.14,circle?15:9,pick(glass))
+   B(u-w/2,.18,h*.52,.17,.48,h*.94,ivory)
+  }
+  for(let z of (circle?[4.8,8.6,12.4,16.4]:[5,11.3,13.1]))B(L/2,.11,z,L+.04,.28,.32,ivory)
+  B(L/2,.1,h-.5,L+.18,.78,1.14,white)
+ }
+ if(circle){
+  tube(-57.34,76.76,h-.6,13.1,12.96,.68,ivory,64)
+  tube(-57.34,76.76,h+.08,12.3,8.9,.94,0xb7c7c9,64)
+  tube(-57.34,76.76,h+1.02,6.15,5.78,.36,0x84a5b2,48)
+  tube(-57.34,76.76,4.65,15.5,15.5,.38,ivory,52)
+  for(let i=0;i<3;i++){
+   let ang=(i-1)*.22,pt=[-57.34+13.04*sin(ang),76.76-13.04*cos(ang)]
+   box(...pt,8.6,3.1,.27,2.6,ivory,ang)
+   word('风雨馆'[i],pt[0]+.21*sin(ang),pt[1]-.21*cos(ang),8.6,1.74,ang,0xb4432c)
+  }
+ }else{
+  const ctr=[-54,136.8,h+3.3]
+  function node(p,t){return [...mix(ctr.slice(0,2),p,t),ctr[2]-3.35*t*t]}
+  for(let [a,b] of edges(p)){
+    // A lightweight ribbed roof spanning the D-shaped arena.
+    const N=max(1,round(hypot(...sub(b,a))/4.5))
+    for(let i=0;i<N;i++){
+     let u=mix(a,b,i/N),v=mix(a,b,(i+1)/N)
+     for(let j=1;j<=7;j++){
+      let r=j/7,s=(j-1)/7,c=j===3?0xc2d3d6:0xe4e8e4
+      let tri=[node(u,r),node(v,r),node(v,s)]
+      if(j>1)tri.push(node(u,s))
+      face(tri,c)
+      if(j>=3)rod(node(u,s),node(u,r),.088,0xf9fbf4,5)
+     }
+    }
+  }
+ }
+}
+export function architecture(){
+ for(let o of buildings){
+  if(o.cat==='gate')continue
+  group(o.name)
+  if(o.cat==='teaching')classrooms(o,frame,word)
+  else if(o.cat==='spine')spine(o,frame,word)
+  else if(o.cat==='bridge')links(o)
+  else if(o.cat==='gym')arena(o)
+  else walls(o)
+ }
+ library(frame,word);landmarks(word);pavilion(word);boulevard(word)
+}
+
+// Edge-local coordinates. Positive depth points outward from a counter-clockwise plan.
+function frame(a,b){
+ const [dx,dy]=sub(b,a),L=hypot(dx,dy),A=atan2(dy,dx),X=dx/L,Y=dy/L
+ const P=(u,d=0,z)=>[a[0]+u*X+d*Y,a[1]+u*Y-d*X,...(z===undefined?[]:[z])]
+ const B=(u,d,z,w,t,h,c)=>box(...P(u,d),z,w,t,h,c,A)
+ const Q=(u,d,z,w,h,c)=>face([P(u-w/2,d,z-h/2),P(u+w/2,d,z-h/2),P(u+w/2,d,z+h/2),P(u-w/2,d,z+h/2)],c)
+ return {L,A,X,Y,P,B,Q}
+}
+function walls(o){
+ let {pts:p,floors:f,h,elev:z,cat:k,id}=o
+ const isDorm=k==='dorm',isLib=k==='library',isFood=k==='canteen',isArt=k==='art'
+ const ht=z+h, bg=isFood?0xe7e6bd:isDorm?0xddd7bf:isLib?0xe5e2d7:0xe6e2d6
+ const levels=isFood?[0,4.2,8.1,12.6]:Array.from({length:f+1},(_,j)=>j*h/f)
+ let base=z-1.35
+ if(isDorm&&[2,3,5,6].includes(+id[1]))base=z-2.5
+ slab(p,base,ht,bg,roof)
+ for(let [a,b] of edges(p)){
+  let F=frame(a,b),{L,A,X,Y,P,B,Q}=F
+  if(L<.12)continue
+  B(L/2,-.084,ht+.44,L+.07,.255,.93,ivory)
+  B(L/2,-.087,ht+.91,L+.12,.35,.105,white)
+  if(L<2)continue
+  const long=L>24
+  let balcony=isDorm&&X>.55&&L>10
+  const gallery=(isDorm&&X<-.72&&long)||(isFood&&X<-.72&&L>28)
+  let depth=gallery?1.68:balcony?1.42:.26
+  const n=max(1,round((L-.22)/(gallery&&isDorm?7.2:isDorm?3.6:isFood?4.2:4)))
+  const width=(L-.26)/n
+  B(L/2,0,ht-.07,L+.35,depth*2+.18,.27,white)
+  if(L<2.85&&!isLib)continue
+  for(let j=0;j<f;j++){
+   let floor=z+levels[j],fh=levels[j+1]-levels[j],wc=floor+fh*.535,wh=min(2.53,fh*.62)
+   if(j>0)B(L/2,depth/2,floor-.12,L+.04,depth+.16,.29,white)
+   if(j>0&&(gallery||balcony)){
+    B(L/2,depth+.01,floor+1.065,L,.092,.082,railing)
+    B(L/2,depth+.01,floor+.83,L,.052,.043,railing)
+    B(L/2,depth+.01,floor+.286,L,.058,.054,railing)
+    B(L/2,depth+.02,floor+.11,L,.155,.22,ivory)
+    for(let x=.13;x<L;x+=.207){
+     const post=.033
+     Q(x,depth+.025,floor+.646,post,.828,railing)
+    }
+   }
+   for(let i=0;i<n;i++){
+    const u=.13+width*(i+.5),w=width*(balcony?.74:gallery?.84:isDorm?.7:isFood?.92:.8)
+    let door=j===0&&(i===Math.floor(n/2))&&L>10||balcony
+    let mid=door?floor+fh*.385:wc,hh=door?fh*.765:wh
+    Q(u,.031,mid,w+.10,hh+.12,railing)
+    const panes=width>5.5?4:w>2.8?3:2
+    for(let m=0;m<panes;m++){
+     let t=u+w*((m+.5)/panes-.5)
+     Q(t,.052,mid,w/panes-.072,hh-.064,pick(glass))
+     Q(t,.061,mid+hh*.372,w/panes-.071,hh*.204,0x88a5af)
+     if(m>0)Q(t-w/panes/2,.069,mid,.058,hh,0xaab4b0)
+    }
+    Q(u,.077,mid+hh*.255,w,.065,0xc5c9bf)
+    if(door){
+     B(u,.088,mid,.075,.12,hh,0xc0c9c6)
+     if(j===0){
+      B(u+.18,.154,floor+1.05,.043,.065,.58,0xdddcd0)
+      B(u-.18,.154,floor+1.05,.043,.065,.58,0xdddcd0)
+      Q(u,.09,floor+.18,w,.29,0x728384)
+     }
+    }
+    if(!door)B(u,.095,mid-hh/2-.055,w+.18,.23,.13,0xe9e6d8)
+    if(balcony){
+     B(u,depth/2,floor-.024,width,depth,.19,white)
+     B(u-width/2,depth/2,floor+fh/2,.16,depth,fh,ivory)
+     B(u+width*.36,depth*.53,floor+fh/2,.18,depth*.9,fh,0xd0cebd)
+    }
+   }
+  }
+  if((isDorm||isFood)&&L>14){
+   for(let u of [1.04,L-1.04,...(L>48?[L*.498]:[])]){
+    const d=depth+.2
+    rod(P(u,d,z+.38),P(u,d,ht+.26),.074,0xd4d2c5,8)
+    rod(P(u,d,z+.38),P(u,d+.17,z+.17),.079,0xc6c4bb,8)
+    for(let dh of levels.slice(0,-1))B(u,d,z+dh+1.35,.17,.17,.04,0x8b8c84)
+   }
+  }
+  if(isDorm&&balcony&&long){
+   for(let i=0;i<n;i+=2){
+    const u=.13+(i+.75)*width
+    for(let j=1;j<f;j++){
+     let y=z+levels[j]+.63
+     B(u,depth-.365,y-.39,1.15,.63,.095,0xcac7b9)
+     B(u,depth-.365,y,1.01,.42,.67,0xd7d8d0)
+     Q(u-.1,depth-.15,y,.6,.52,0x5c6866)
+     for(let b=-3;b<=3;b++)Q(u-.1,depth-.143,y+b*.071,.61,.021,0xc5c9c6)
+    }
+   }
+  }
+  if(long||gallery||balcony){
+   for(let i=0;i<=n;i++){
+    const u=.13+width*i,t=gallery?.43:balcony?.21:.29
+    B(u,depth-.1,z+h/2,t,balcony?.28:gallery?.5:.25,h,ivory)
+   }
+   if(isDorm&&balcony&&L>31){
+    B(L-1.46,depth+.016,z+h-3.6,2.51,.39,8.6,0xa9543c)
+    for(let j=0;j<4;j++)word(o.name[j],...P(L-1.46,depth+.237),z+h-.85-j*1.75,1.24,A,0xfff6d7)
+    B(L-3.8,-4.8,ht+1.45,6.9,6.2,2.98,ivory)
+    B(L-3.8,-4.8,ht+2.96,7.52,6.75,.26,white)
+    if(base<z-2)for(let i=0;i<n;i++)Q((i+.5)*L/n,.06,z-1.18,L/n-.39,2.07,0x4b5758)
+   }
+   if(isArt&&X>.56&&L>46){
+    for(let dh of [0,1.13])rod(P(1,1.6,z+dh),P(L-1,1.6,z+4.95+dh),dh?.067:.26,dh?railing:stone)
+    for(let i=0;i<46;i++)B(1+i*(L-2)/46,1,z+4.95*i/46,(L-2)/46,2,.23,ivory)
+   }
+  }
+  if((id==='art'&&X>.67&&L>30)||(isFood&&id==='food3'&&X>.95&&L>29)){
+    const u=width*.56+.13,plate=width*.96
+    B(u,.47,ht-3.65,plate,.38,9.12,id==='art'?0x99634e:brick)
+    ;[...o.name.slice(0,3)].forEach((t,i)=>word(t,...P(u,.68),ht-1.12-i*2.38,1.53,A,0xfff2cd))
+    B(L/2,1.27,z+3.55,min(L*.36,10),3,.27,ivory)
+    for(let r=0;r<3;r++)B(L/2,2-r*.23,z+.05+r*.105,9-r*.18,4-r*.46,.13,stone)
+  }
+ }
+ if(k==='teacher'){
+   for(let i=0;i<3;i++){
+    box(176+18*i,-129,ht+1.32,5,5.25,2.64,0xdad9cb)
+    box(176+18*i,-129,ht+2.69,5.52,5.74,.24,ivory)
+   }
+ }
+ if(k==='library'&&id==='lib5'){
+  box(-147,-10,ht+1.9,8.7,5.6,3.8,0xd9d8cd,.12)
+  box(-147,-10,ht+3.89,9,6,.21,ivory,.12)
+ }
+ if(isFood&&id==='food3')for(let i=0;i<4;i++){
+  box(70+i*6,12,ht+.76,3.8,2.4,1.45,0xc7cbbe)
+  tube(70+i*6,12,ht+1.48,.83,.83,.08,graphite)
+ }
+}
+function links(o){
+ const {pts:p,id}=o
+ if(id==='SE')return entrance(o,frame,word)
+ slab(p,4.49,4.80,ivory,0xb2b4af)
+ for(let [a,b] of edges(p)){
+  let {B,L}=frame(a,b)
+  if(L<6)continue
+  for(let j=0;j<=3;j++){
+   B(.23+(L-.46)*j/3,-.24,2.2,.46,.46,4.5,ivory)
+   B(.23+(L-.46)*j/3,-.24,.23,.51,.51,.48,stone)
+  }
+  B(L/2,-.13,4.38,L,.28,.31,white)
+  B(L/2,-.06,4.91,L,.14,.24,ivory)
+ }
+}
