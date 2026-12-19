@@ -1,5 +1,6 @@
-import {box,rod,group,slab,face,add,mix,sub,unit,hypot,atan2,pick,pi} from './mesh.js'
+import {box,rod,tube,group,slab,face,add,mix,sub,unit,hypot,atan2,pick,pi} from './mesh.js'
 import {stairs,flights,level,world as P,axis} from './stairPlan.js'
+import {piers,pots,desks} from './galleryPlan.js'
 import {ShapeUtils,Vector2} from 'three'
 const A=atan2(axis[1],axis[0]),white=0xe8e6de,shade=0xb9b8b0,metal=0x374854,cap=0x647078
 const B=(s,r,z,w,d,h,c)=>box(...P(s,r,z),w,d,h,c,A)
@@ -174,7 +175,7 @@ export function spine(o,frame,word){
    }
   }
  }
- for(let u=7.25;u<162;u+=7.36){
+ for(let u of [7.25,14.61,...piers]){
   B(u,-11.56,10.2,.55,.56,20.4,white)
   B(u,-13.97,22.94,.385,5.59,.42,white)
   B(u,-11.56,21.65,.47,.51,2.53,white)
@@ -249,13 +250,40 @@ function longHall(word){
   }
  }
  // Column panels. No invented portraits where the source is too small.
- for(let u=21.97,j=0;u<161;u+=7.36,j++){
+ const stairPosts=[54.32,57.32,102.32,105.32]
+ for(let [j,u] of piers.entries()){
+  if(stairPosts.includes(u))continue
   B(u,-11.56,2.026,.594,.741,4.052,0xeeeae5)
   for(let side of [-1,1]){
    let a=A+side*pi/2
    let str=['崇理尚文','厚德砺学','开化中学'][j%3]
    for(let k=0;k<str.length;k++)word(str[k],...P(u+side*.308,-11.56,3.18-k*.42),.217,a,0x313636)
    B(u+side*.309,-11.62,.31,.02,.19,.043,0xa44b3d)
+  }
+ }
+ // Movable planters and timber desks between the piers, positions from the east elevation.
+ for(let [i,u] of pots.entries()){
+  const r=-11.98,c=[0x9c5a42,0x8a4f3c][i%2],leaf=[0x4f7a3d,0x5f8a46,0x456d39][i%3]
+  group('集成楼 · 一层长廊')
+  B(u,r,.10,.94,.48,.2,0x8d8981)
+  B(u,r,.34,.82,.40,.52,c)
+  B(u,r,.605,.88,.45,.06,0xb56d52)
+  B(u,r,.64,.74,.32,.06,0x4b3c2e)
+  const [x,y]=P(u,r,0)
+  tube(x,y,.67,.25,.21,.44,leaf,9)
+  tube(x-.28,y,.67,.17,.14,.30,leaf,8)
+  tube(x+.28,y,.67,.17,.14,.30,leaf,8)
+  tube(x,y-.16,.67,.16,.13,.28,leaf,8)
+ }
+ for(let u of desks){
+  group('集成楼 · 一层长廊')
+  const r=-13.35,top=.76,wood=0x9a6f4a
+  B(u,r,top,1.5,.62,.07,wood)
+  B(u,r,top+.05,1.34,.44,.03,0x8a6241)
+  for(let k of [-1,1]){
+   for(let s of [-1,1])B(u+s*.64,r+k*.24,top/2,.07,.07,top-.07,0x4c453e)
+   B(u,r+k*.50,.23,1.34,.30,.04,wood)
+   for(let s of [-1,1])B(u+s*.55,r+k*.50,.115,.07,.24,.20,0x4c453e)
   }
  }
 }

@@ -104,9 +104,61 @@ function arena(o){
   }
  }
 }
+// 2026 site plan JMD 1963 (north-west circular gatehouse) and 199F–1A15 (south-west gatehouse).
+function gate(o){
+ const {id,pts:p,h,elev:z}=o
+ group(o.name)
+ if(id==='gateN'){
+  const cx=p.reduce((s,q)=>s+q[0],0)/p.length,cy=p.reduce((s,q)=>s+q[1],0)/p.length
+  const R=Math.min(...p.map(q=>hypot(q[0]-cx,q[1]-cy)))+.14
+  tube(cx,cy,z-1.2,R+.24,R+.24,h+.64,0xbcb8ab,40)
+  tube(cx,cy,z+.62,R+.02,R+.02,h-.62,0xe7e3d7,40)
+  tube(cx,cy,z+1.12,R+.055,R+.055,1.6,0x4a6573,40)
+  tube(cx,cy,z+2.70,R+.07,R+.07,.2,0xdad7cc,40)
+  for(let i=0;i<24;i++){
+   const a=i*2*pi/24+pi/24
+   box(cx+(R+.10)*cos(a),cy+(R+.10)*sin(a),z+2.06,.12,.16,1.72,ivory,a+pi/2)
+  }
+  const door=.26,w=1.36
+  box(cx+(R+.07)*cos(door),cy+(R+.07)*sin(door),z+1.2,w,.10,2.34,0xbfc2b6,door+pi/2)
+  box(cx+(R+.11)*cos(door),cy+(R+.11)*sin(door),z+1.2,w-.18,.05,2.16,0x354750,door+pi/2)
+  for(let s of [-1,0,1])box(cx+(R+.14)*cos(door)+s*.32*sin(door),cy+(R+.14)*sin(door)-s*.32*cos(door),z+1.2,.045,.05,2.18,0x9aa3a0,door+pi/2)
+  for(let s of [-1,1]){
+   const a=door+s*w/R/2
+   box(cx+(R+.15)*cos(a),cy+(R+.15)*sin(a),z+1.2,.14,.12,2.44,ivory,a+pi/2)
+  }
+  tube(cx,cy,z+h-.34,R+.42,R+.42,.36,white,40)
+  tube(cx,cy,z+h+.02,R+.68,R+.52,.22,roof,40)
+  tube(cx,cy,z+h+.24,R+.7,R+.64,.07,white,40)
+  return
+ }
+ const ht=z+h,bg=0xe6e2d6
+ slab(p,z-1.35,ht,bg,roof)
+ for(let [i,[a,b]] of edges(p).entries()){
+  const F=frame(a,b),{L,A,P,B,Q}=F
+  if(L<.12)continue
+  B(L/2,-.084,ht+.44,L+.07,.255,.93,ivory)
+  B(L/2,-.087,ht+.91,L+.12,.35,.105,white)
+  if(L<2.4)continue
+  const low=z+1.05,high=z+3.02
+  B(L/2,0,ht-.07,L+.3,.5,.25,white)
+  Q(L/2,.034,(low+high)/2,L-.52,high-low,0x445d6f)
+  const n=max(2,round((L-.52)/1.15))
+  for(let k=0;k<=n;k++)Q(L/2-(L-.52)/2+(L-.52)*k/n,.07,(low+high)/2,.09,high-low+.06,0xd9d8cf)
+  B(L/2,.06,low-.07,L-.44,.2,.1,white)
+  B(L/2,.06,high+.07,L-.44,.2,.1,white)
+  for(let m=0;m<4;m++)Q(L/2-(L-.52)/2+(L-.52)*(m+.5)/4,.048,(low+high)/2+.3,(L-.52)/4-.1,.5,0x6d8a98)
+  if(i===2){
+   const u=L*.5
+   B(u,.095,z+1.2,1.32,.08,2.4,0x3d4a4f)
+   B(u,.125,z+1.14,1.2,.06,2.2,0x34464f)
+   B(u,.16,z+1.14,.045,.05,2.2,0xc5c9be)
+  }
+ }
+}
 export function architecture(){
  for(let o of buildings){
-  if(o.cat==='gate')continue
+  if(o.cat==='gate'){gate(o);continue}
   group(o.name)
   if(o.cat==='teaching')classrooms(o,frame,word)
   else if(o.cat==='spine')spine(o,frame,word)
