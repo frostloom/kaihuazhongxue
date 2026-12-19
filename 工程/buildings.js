@@ -79,28 +79,49 @@ function arena(o){
   tube(-57.34,76.76,h-.6,13.1,12.96,.68,ivory,64)
   tube(-57.34,76.76,h+.08,12.3,8.9,.94,0xb7c7c9,64)
   tube(-57.34,76.76,h+1.02,6.15,5.78,.36,0x84a5b2,48)
-  tube(-57.34,76.76,4.65,15.5,15.5,.38,ivory,52)
-  for(let i=0;i<3;i++){
-   let ang=(i-1)*.22,pt=[-57.34+13.04*sin(ang),76.76-13.04*cos(ang)]
-   box(...pt,8.6,3.1,.27,2.6,ivory,ang)
-   word('风雨馆'[i],pt[0]+.21*sin(ang),pt[1]-.21*cos(ang),8.6,1.74,ang,0xb4432c)
+  for(let i=0;i<10;i++){
+   const a=i*2*pi/10
+   rod([-57.34+6.1*cos(a),76.76+6.1*sin(a),h+1.35],[-57.34+.6*cos(a),76.76+.6*sin(a),h+2.45],.075,0xd8dad6,5)
   }
+  tube(-57.34,76.76,h+2.42,.52,.34,.22,0xc7cbc8,12)
+  tube(-57.34,76.76,4.65,15.5,15.5,.38,ivory,52)
  }else{
-  const ctr=[-54,136.8,h+3.3]
-  function node(p,t){return [...mix(ctr.slice(0,2),p,t),ctr[2]-3.35*t*t]}
-  for(let [a,b] of edges(p)){
-    // A lightweight ribbed roof spanning the D-shaped arena.
-    const N=max(1,round(hypot(...sub(b,a))/4.5))
-    for(let i=0;i<N;i++){
-     let u=mix(a,b,i/N),v=mix(a,b,(i+1)/N)
-     for(let j=1;j<=7;j++){
-      let r=j/7,s=(j-1)/7,c=j===3?0xc2d3d6:0xe4e8e4
-      let tri=[node(u,r),node(v,r),node(v,s)]
-      if(j>1)tri.push(node(u,s))
-      face(tri,c)
-      if(j>=3)rod(node(u,s),node(u,r),.088,0xf9fbf4,5)
-     }
+  const SF=frame([-46.565,70.115],[-31.768,68.473])
+  word('风雨馆',...SF.P(SF.L*.56,.52,15.16),.82,SF.A,0x24406b)
+  // 2015 exterior and 2024 interior photographs: a long hall under a shallow
+  // vaulted metal roof, ridge running north-south, fading to the eaves at both ends.
+  const eave=h-.02,ridge=h+2.95,xr=-62,y0=68.3,y1=205.0,rows=46,cols=16
+  const extent=y=>{
+   let lo=Infinity,hi=-Infinity
+   for(let [a,b] of edges(p)){
+    if((a[1]>y)!==(b[1]>y)){
+     const x=a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])
+     if(x<lo)lo=x
+     if(x>hi)hi=x
     }
+   }
+   return [lo,hi]
+  }
+  const grid=[]
+  for(let i=0;i<=rows;i++){
+   const y=y0+(y1-y0)*i/rows
+   let [lo,hi]=extent(y)
+   if(!Number.isFinite(lo)){lo=hi=xr}
+   const rx=min(hi,max(lo,xr)),hw=max(rx-lo,hi-rx,1),lift=(ridge-eave)*max(0,min(1,(hi-lo)/50))
+   const row=[]
+   for(let j=0;j<=cols;j++){
+    const x=lo+(hi-lo)*j/cols,t=(x-rx)/hw
+    row.push([x,y,eave+lift*(1-t*t)])
+   }
+   grid.push(row)
+  }
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+   const a=grid[i][j],b=grid[i][j+1],c=grid[i+1][j+1],d=grid[i+1][j]
+   face([a,b,c,d],(i+j)%2?0xebe9df:0xe5e2d7)
+  }
+  for(let i=1;i<rows;i++){
+   const row=grid[i]
+   for(let j=0;j<cols;j++)rod(row[j],row[j+1],.045,0xd2cfc3,4)
   }
  }
 }
