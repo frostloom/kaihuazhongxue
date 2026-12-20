@@ -201,14 +201,74 @@ function land(){
  for(let [p] of islands)for(let [a,b] of edges(p))if((local(...a)[0]>170||local(...a)[1]<4||local(...a)[1]>10)&&hypot(...sub(b,a))>.36)contour(a,b,.055,5,.127,0xd2cdbb)
  // Stone inlays in the square and the two rows of planting beds along the avenue.
  group('崇化广场 · 旗台')
+ // Diagonal stair-edge of the square: trim the inlay grid so it stops at the stair line.
+ const stairY=x=>-42+.338*(x+77)
  for(let j=0;j<2;j++)for(let i=-4;i<=4;i++){
   let x=-65,y=-12
-  if(j===0)box(x+i*7,y,.011,.16,48,.021,0x81949c)
-  else box(x,y+i*6,.014,56,.15,.019,0x81949c)
+  if(j===0){
+   const ya=max(-36,stairY(x+i*7)+.45)
+   if(ya<12)box(x+i*7,(ya+12)/2,.011,.16,12-ya,.021,0x81949c)
+  }else{
+   const yy=y+i*6
+   const xb=yy<stairY(-37)?min(-37,(yy+42)/.338-77-.45):-37
+   if(xb>-93)box((-93+xb)/2,yy,.014,xb+93,.15,.019,0x81949c)
+  }
  }
  for(const [r,c,h] of [[9,0xb4b4ac,.036],[8.5,0xe5d8c6,.052],[6.4,0xa9b4b7,.075],[6.1,0xd3ccbb,.092]])tube(-65,-12,.019,r,r,h,c,48)
- for(let j=0;j<4;j++)box(-94,-9,.13+j*.24,6-j*.7,13-j*.61,.25,0xc4beb2)
+ // Flag-raising platform: stone podium with east steps, maroon panel balustrade and cream posts/top rail (cf. 可研 p-20 photo).
+ {
+  const fx0=-96.8,fx1=-91.9,fy0=-14.6,fy1=-3.4,zt=.975,maroon=0x7b3b32,cream=0xe8dfca
+  box((fx0+fx1)/2,(fy0+fy1)/2,(zt-.05)/2,fx1-fx0,fy1-fy0,zt+.05,0xd2cbbb)
+  box((fx0+fx1)/2,(fy0+fy1)/2,zt-.02,fx1-fx0-.24,fy1-fy0-.24,.04,0xdcd5c5)
+  box((fx0+fx1)/2,(fy0+fy1)/2,zt+.002,fx1-fx0-.9,fy1-fy0-1.2,.012,0xc79a8e)
+  for(let k=0;k<4;k++){
+   const sx=fx1+(k+.5)*.32,top=zt-.195*(k+1)
+   box(sx,-9,(top-.22)/2+.01,.32,3.2,top+.22,0xc9c2b2)
+   box(sx+.13,-9,top+.004,.05,3.2,.014,0xb3ac9c)
+  }
+  const rail=(ax,ay,bx,by)=>{
+   const dx=bx-ax,dy=by-ay,L=hypot(dx,dy),ang=atan2(dy,dx),n=max(1,round(L/1.38))
+   for(let i=0;i<=n;i++){
+    const t=i/n,x=ax+dx*t,y=ay+dy*t
+    box(x,y,zt+.58,.15,.15,1.16,cream,ang)
+    box(x,y,zt+1.19,.2,.2,.07,tint(cream,1.05),ang)
+    tube(x,y,zt+1.22,.09,.02,.1,0xd9b25a,8)
+   }
+   box((ax+bx)/2,(ay+by)/2,zt+.07,.1,L,.14,0xbfb8a8,ang)
+   box((ax+bx)/2,(ay+by)/2,zt+.47,.055,L-.1,.68,maroon,ang)
+   box((ax+bx)/2,(ay+by)/2,zt+.47,.085,L-.14,.1,tint(maroon,.82),ang)
+   box((ax+bx)/2,(ay+by)/2,zt+.92,.16,L+.16,.1,cream,ang)
+  }
+  const rx0=fx0+.12,rx1=fx1-.12,ry0=fy0+.12,ry1=fy1-.12
+  rail(rx0,ry0,rx1,ry0);rail(rx1,ry1,rx0,ry1);rail(rx0,ry1,rx0,ry0)
+  rail(rx1,ry0,rx1,-10.6);rail(rx1,-7.4,rx1,ry1)
+  for(const sy of [-10.6,-7.4]){
+   rod([rx1,sy,zt+.95],[fx1+1.24,sy,.74],.032,cream,6)
+   box(rx1,sy,zt+.5,.13,.13,1.0,cream)
+   box(fx1+1.24,sy,.36,.1,.1,.72,cream)
+  }
+ }
  for(let j=-1;j<=1;j++)tube(-94,-9+j*2,.96,.125,.068,16-abs(j),0xd9e0e1)
+ // Long stair from 崇化广场 down to the teaching-building forecourt (satellite: white band along the SE edge of the square).
+ group('崇化广场 · 东南长阶梯')
+ {
+  const A=[-77,-42],B=[-16.1,-21.4],ang=atan2(B[1]-A[1],B[0]-A[0]),len=hypot(B[0]-A[0],B[1]-A[1])
+  const nx=(B[1]-A[1])/len,ny=-(B[0]-A[0])/len
+  for(let k=0;k<4;k++){
+   const d0=.02+k*.34,cx=A[0]+(B[0]-A[0])*.5+nx*(d0+.17),cy=A[1]+(B[1]-A[1])*.5+ny*(d0+.17),top=-.15*(k+1)
+   box(cx,cy,top-.11,len,.34,.22,0xe6e2d8,ang)
+   box(cx,cy,top+.006,len,.07,.022,0xc6c1b5,ang)
+  }
+  {
+   const mx=(A[0]+B[0])*.5-nx*.16,my=(A[1]+B[1])*.5-ny*.16
+   box(mx,my,.0,len,.32,.11,0xf2efe6,ang)
+  }
+  for(const [px,py] of [A,B]){
+   const cx=px+nx*.72,cy=py+ny*.72
+   box(cx,cy,-.08,.3,1.86,.86,0xe6e3d8,ang)
+   box(cx,cy,.36,.36,1.9,.06,0xf0ede4,ang)
+  }
+ }
  for(let i=0;i<12;i++){
   let a=[-94+i*.32,-9+.18*sin(i*.63),16.7-.04*i],b=[-94+(i+1)*.32,-9+.18*sin((i+1)*.63),16.7-.04*(i+1)]
   let p=[a,b,add(b,[0,0,-2.4]),add(a,[0,0,-2.4])]

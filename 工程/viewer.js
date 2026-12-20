@@ -18,14 +18,41 @@ const rooms=[
   contains:(x,y)=>(x>xW&&x<xE&&y>yS&&y<yN)||(x>xW&&x<xM-.6&&y>yN&&y<yE),
   inDoor:(x,y)=>x>door[0]&&x<door[1]&&y>door[2]&&y<door[3]}
 })
+// 崇文馆报告厅（与 library.js hall() 一致）：扇形观众厅，可经东南侧双扇门进入。
+const hall=(()=>{
+ const {pts}=buildings.find(b=>b.id==='hall'),cx=-75.6,cy=-3.25
+ const tab=[[.44,93.45],[.478,93.42],[.516,93.38],[.554,93.33],[.592,93.28],[.63,93.21],[.668,93.14],[.706,93.07],[.744,92.98],[.767,80.11],[.8,81.39],[.833,82.45],[.867,83.28],[.901,83.89],[.936,84.28],[.97,84.44],[1.005,84.38],[1.04,84.08]]
+ const rt=t=>{if(t<=tab[0][0])return tab[0][1];for(let i=1;i<tab.length;i++)if(t<=tab[i][0]){const [t0,r0]=tab[i-1],[t1,r1]=tab[i];return r0+(r1-r0)*(t-t0)/(t1-t0)}return tab[tab.length-1][1]}
+ const a=pts[17],b=pts[18],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),X=dx/L,Y=dy/L,doorU=17.6
+ const inPoly=(x,y)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [ax,ay]=pts[i],[bx,by]=pts[j];if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)c=!c}return c}
+ const edgeDist=(x,y)=>{let d=1e9;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length],ex=q[0]-p[0],ey=q[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*ex+(y-p[1])*ey)/(ex*ex+ey*ey)));d=Math.min(d,Math.hypot(x-p[0]-t*ex,y-p[1]-t*ey))}return d}
+ const inDoor=(x,y)=>{const u=(x-a[0])*X+(y-a[1])*Y,d=(x-a[0])*Y-(y-a[1])*X;return u>doorU-1.45&&u<doorU+1.45&&d>-2.6&&d<1.7}
+ const r0=60.4,pitch=1.42,rise=.27
+ const height=(x,y)=>{
+  const r=Math.hypot(x-cx,y-cy),t=Math.atan2(-(y-cy),-(x-cx))
+  if(r<59.5){
+   if(t<.53||t>.94)return .02
+   if(r<58.4)return 1.15
+   return Math.max(.02,1.15-.37*(Math.floor((r-58.4)/.36)+1))
+  }
+  if(r<r0)return .02
+  if(r<r0+13*pitch)return (Math.floor((r-r0)/pitch)+1)*rise
+  return 13*rise
+ }
+ return {inDoor,height,contains:(x,y)=>{
+  const r=Math.hypot(x-cx,y-cy),t=Math.atan2(-(y-cy),-(x-cx))
+  return r>50.9&&r<rt(t)-.6&&t>.465&&t<1.0&&inPoly(x,y)&&edgeDist(x,y)>.52
+ }}
+})()
 function roomFloor(x,y){
+ if(hall.contains(x,y)||hall.inDoor(x,y))return hall.height(x,y)
  for(const R of rooms)if(R.contains(x,y)){
   if(x<R.xF)return y>R.jY?.02:.2
   return Math.min(10,Math.floor((x-R.xF)/R.pitch)+1)*.2
  }
  return 0
 }
-function eyeBase(x,y){return rooms.some(R=>R.contains(x,y)||R.inDoor(x,y))?.02:approach(x,y)}
+function eyeBase(x,y){return rooms.some(R=>R.contains(x,y)||R.inDoor(x,y))||hall.contains(x,y)||hall.inDoor(x,y)?0:approach(x,y)}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const icons={
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
@@ -216,11 +243,12 @@ const places=[
  ['弘毅楼入口','校训墙',[81.42,-162.89,2.12],[92.6,-157.48,4.34],[82.2,-162.49,2],[92.6,-157.48,2.91]],
  ['B 栋副梯','二层平台',P(94,-10,11),P(103.835,-4.04,6.6),P(88,-9.83,2),P(104,-9.83,6.5)],
  ['大道东侧','双臂灯 · 宣传栏',P(16.8,11.27,1.72),P(103,11.56,6.44),P(16.8,11.27,1.72),P(103,11.56,6.44)],
- ['阶梯教室','思齐楼 · 120 座',[-99.5,-59.5,5.4],[-84.6,-66.4,2.0],[-46.2,-110.9],[-57,-111.8,2.3]]
+ ['阶梯教室','思齐楼 · 120 座',[-99.5,-59.5,5.4],[-84.6,-66.4,2.0],[-46.2,-110.9],[-57,-111.8,2.3]],
+ ['报告厅','崇文馆 · 会议厅',[-137.2,-55.1,5.35],[-116.4,-40.2,2.4],[-137.2,-55.1],[-116.4,-40.2,3.6]]
 ]
 const tags=[
  ['斜顶景石',19,...P(-.92,17.79,2.2)],['孔子像',17,...P(12,7,4.3)],['南门校名墙',13,89.36,-211.73,2.4],['状元亭',14,65.56,-236.41,4.2],['北门校名墙',15,-7.65,247.21,3.4],['A 栋副梯',12,...P(55.82,-6,6.36)],['B 栋副梯',23,...P(103.83,-6,6.36)],['银杏大道',1,59,-128,11],['集成楼',1,30,-107,26],['笃志楼',2,-59,-58,25],['思齐楼',2,-30,-102,24],['致远楼',2,-5,-143,24],['知行楼',2,25,-190,24],['弘毅楼',22,112,-148,25],
- ['崇文馆',3,-139,-8,25],['崇化广场',3,-62,-12,3],['图书馆',21,-121,-5,6],['风雨馆',4,-60,143,25],['游泳池',4,-5,121,4],['田径场',5,67,140,4],['思源楼',6,78,16,18],['兰馨苑',7,199,-55,27],['文馨居',7,101,-65,26],['德馨楼',7,193,-128,25],['逸心阁',8,-98,-127,14],['南门',9,100,-207,7],['篮球场',4,-151,84,6],['一品梧墅',11,246,-286,18],['崇化高级中学',11,246,159,27],['马金溪',10,-290,-48,0],['阶梯教室',25,-53.3,-111.3,6.0]
+ ['崇文馆',3,-139,-8,25],['崇化广场',3,-62,-12,3],['图书馆',21,-121,-5,6],['风雨馆',4,-60,143,25],['游泳池',4,-5,121,4],['田径场',5,67,140,4],['思源楼',6,78,16,18],['兰馨苑',7,199,-55,27],['文馨居',7,101,-65,26],['德馨楼',7,193,-128,25],['逸心阁',8,-98,-127,14],['南门',9,100,-207,7],['篮球场',4,-151,84,6],['一品梧墅',11,246,-286,18],['崇化高级中学',11,246,159,27],['马金溪',10,-290,-48,0],['阶梯教室',25,-53.3,-111.3,6.0],['报告厅',26,-129.7,-50.7,19]
 ]
 let walkLift=0,selected=0,tween=null,walking=false,dirty=true,labels=false,ready=false
 let yaw=0,pitch=0,down=null,activeKeys=new Set(),prevTime=performance.now()
@@ -259,7 +287,7 @@ function go(i,immediate=false){
  let ratio=innerWidth/innerHeight
  if(ratio<.88&&i===0)pos.set(192,515,306)
  if(ratio<.88&&i===1)pos.set(71.83,2.42,158.52)
- const closeUp=[1,9,12,13,14,15,16,17,19,20,21,22,23,24,25].includes(i)
+ const closeUp=[1,9,12,13,14,15,16,17,19,20,21,22,23,24,25,26].includes(i)
  if(ratio<.88&&i===9){pos.copy(V(...P(-48,3.95,3.8)));target.copy(V(...P(0,3.8,10.48)))}
  camera.fov=closeUp?Math.min(76,42*Math.max(1,.88/ratio)):42
  camera.updateProjectionMatrix()
@@ -296,6 +324,7 @@ function step(dt){
  const p=camera.position
  function open(x,y){
   for(const R of rooms)if(R.contains(x,y)||R.inDoor(x,y))return true
+  if(hall.contains(x,y)||hall.inDoor(x,y))return true
   if(x>-20&&x<10&&y>105&&y<164)return false
   let within=false
   for(let j=campus.length-1,i=0;i<campus.length;j=i++){

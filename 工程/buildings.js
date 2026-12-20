@@ -187,8 +187,10 @@ function labTop(){
   box((x0+x1)/2,y,ht+.13,x1-x0,1.45,.32,0xe7e9e4)
 }
 export function architecture(){
+ let hallPlan=null
  for(let o of buildings){
   if(o.cat==='gate'){gate(o);continue}
+  if(o.id==='hall'){hallPlan=o;continue}
   group(o.name)
   if(o.cat==='teaching'){classrooms(o,frame,word);if(o.id==='lab')labTop()}
   else if(o.cat==='spine')spine(o,frame,word)
@@ -196,7 +198,7 @@ export function architecture(){
   else if(o.cat==='gym')arena(o)
   else walls(o)
  }
- library(frame,word);landmarks(word);pavilion(word);boulevard(word)
+ library(frame,word,hallPlan);landmarks(word);pavilion(word);boulevard(word)
 }
 
 // Edge-local coordinates. Positive depth points outward from a counter-clockwise plan.
