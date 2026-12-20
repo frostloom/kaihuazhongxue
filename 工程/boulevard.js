@@ -82,14 +82,16 @@ function boards(word){
  // 檐口白封板、屋脊两端起翘；不再是一道连续白墙。
  const g=group('银杏大道 · 砖柱瓦顶宣传栏')
  const span=2.246,left=-3.011,bw=span-.44,brick=0x7a7470,plinth=0x55514e
+ // 三连展框以局部原点居中，校名墙另成模块，便于整排南端先立校名墙再接展框。
+ const mid=left+span*1.5
  for(let i=0;i<=3;i++){
-  const x=left+i*span
+  const x=left+i*span-mid
   box(x,0,1.17,.4,.4,2.34,brick)
   box(x,0,.15,.5,.5,.3,plinth)
   box(x,0,2.39,.46,.46,.11,0x3c3f43)
  }
  for(let k=0;k<3;k++){
-  const x=left+(k+.5)*span
+  const x=left+(k+.5)*span-mid
   roof(x,span,2.42)
   box(x,0,2.47,span+.3,.8,.065,white)
   box(x,0,2.3,bw+.12,.24,.06,0x6f7676)
@@ -107,17 +109,19 @@ function boards(word){
    for(let h of [0,.04])panel(u,-.114,z-.013-h,.31-h,.012,0x899295)
   }
  }
- const u=-3.414
- box(u,0,.27,.9,.36,.66,brick)
- box(u,0,.03,.96,.4,.1,plinth)
- for(const s of [-1,1])box(u+s*.37,0,1.56,.13,.34,2.62,brick)
- box(u,0,1.6,.64,.34,2.08,white)
- roof(u,.851,2.72)
- for(let [i,ch] of [...'浙江省开化中学'].entries())word(ch,u,-.177,2.357-i*.228,.191,0,navy,1.15,true)
- // Two short runs directly behind the western tree pits. Neither extends
- // into the approach to T3. The east row breaks at the dormitory stairs.
- for(let s of [14.053,22.144])install(g,s,-4.13,A)
- for(let [s,r] of [[27.96,16.15],[36.11,16.15],[44.26,16.15],[59.01,14.91],[67.17,14.91],[81.53,14.91],[89.69,14.91],[97.85,14.91],[120.01,14.91],[128.16,14.91],[147.26,14.91],[155.42,14.91],[163.58,14.91]])install(g,s,r,A+pi)
+ const wall=group('银杏大道 · 宣传栏校名墙')
+ box(0,0,.27,.9,.36,.66,brick)
+ box(0,0,.03,.96,.4,.1,plinth)
+ for(const s of [-1,1])box(s*.37,0,1.56,.13,.34,2.62,brick)
+ box(0,0,1.6,.64,.34,2.08,white)
+ roof(0,.851,2.72)
+ for(let [i,ch] of [...'浙江省开化中学'].entries())word(ch,0,-.177,2.357-i*.228,.191,0,navy,1.15,true)
+ // 孔子像对面（集成楼前）：校名墙起头，向北接两组展框（返校 03 号实拍）。
+ install(wall,10.2,-4.13,A)
+ for(let s of [14.31,21.67])install(g,s,-4.13,A)
+ // 大道东侧：校名墙在全排南端，展框向北延伸至第一段绿岛末端；绿岛以北为绿地，不再布设。
+ install(wall,23.0,16.15,A+pi)
+ for(let [s,r] of [[27.96,16.15],[36.11,16.15],[44.26,16.15],[59.01,14.91],[67.17,14.91],[81.53,14.91],[89.69,14.91],[97.85,14.91],[120.01,14.91],[128.16,14.91]])install(g,s,r,A+pi)
 }
 
 function hedges(){

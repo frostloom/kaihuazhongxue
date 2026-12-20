@@ -38,7 +38,7 @@ function orchard(){
  const seen=[]
  for(let [x,y,kind] of trees.slice().sort((a,b)=>a[2].localeCompare(b[2]))){
   const [s,r]=local(x,y)
-  if(kind==='new'||(s>4&&s<177&&r>-4&&r<16))continue
+  if(kind==='new'||(s>4&&s<177&&r>-4&&r<16)||hypot(x-117.5,y+233.5)<24)continue
   const small=kind!=='gc122'
   if(small&&(rand()<.32||seen.some(([u,v])=>hypot(x-u,y-v)<5.5)))continue
   const k=pick([1,1,1,1,1,1,2,2,2,2,3,4,5,6,6])
@@ -69,7 +69,6 @@ function orchard(){
    if(!inside(u,w,map.water))forest(u,w,-3,.52+rand()*.27)
   }
  }
- tree(117,-230,0,1,1.19)
  // Follow the opposite bank so that the riparian trees stay clear of open water.
  for(let i=1;i<map.bankFar.length;i++){
   const a=map.bankFar[i-1],b=map.bankFar[i],len=hypot(...sub(b,a))
@@ -225,6 +224,24 @@ function scenery(){
    for(let j=0;j+3<L;j+=7)beam(add(add(a,n,3.4*s),v,j),add(add(a,n,3.4*s),v,j+3),-1.23,.18,.03,0xf4edd2)
   }
  }
+ // 海大 02 号校门实拍：江东南路校门段设银白色人行道护栏。
+ const fence=group('江东南路 · 护栏模块')
+ box(0,0,.62,.085,.085,1.24,0xd3d7d8)
+ box(0,0,1.26,.115,.115,.05,0xc4cacc)
+ box(1.55,0,1.12,3.1,.05,.06,0xdfe2e2)
+ box(1.55,0,.94,3.1,.04,.045,0xd5d9da)
+ box(1.55,0,.2,3.1,.05,.05,0xd5d9da)
+ for(let i=1;i<20;i++)box(i*3.1/20,0,.57,.03,.03,.74,0xdadddd)
+ group('江东南路 · 校门段人行道护栏')
+ for(let i=1;i<map.road.length;i++){
+  const a=map.road[i-1],b=map.road[i],L=hypot(...sub(b,a)),v=unit(sub(b,a)),n=[-v[1],v[0]]
+  if(L<5)continue
+  for(let t=0;t<L;t+=3.1){
+   const p=add(add(a,v,t),n,8.2)
+   if(p[0]<16||p[0]>172||(p[0]>103&&p[0]<122))continue
+   copy(fence,p[0],p[1],-1.27,1,atan2(v[1],v[0]))
+  }
+ }
  group('校前广场')
  // A gently sloped transition around the road bend.
  for(let i=0;i<2;i++){
@@ -237,10 +254,43 @@ function scenery(){
    const u=add(a,[0,-14]),v=add(b,[0,-14])
    face([[...a,.014],[...b,.014],[...v,-1.31],[...u,-1.31]],0xb6b4ac)
  }
- tube(117,-230,-1.31,11.5,11.5,.32,0xe1e0d8,56)
- tube(117,-230,-.99,10.9,10.9,.18,0x7c9c54,56)
- tube(117,-230,-.81,6.2,5.9,.85,0x5b7a3d,48)
- for(let i=0;i<18;i++){let a=i*pi/9;crown(117+4.8*sin(a),-230+4.8*cos(a),.38,.94,.94,.86,i%2?0x874333:0xa75a51,8,3,.11)}
+ // 校前广场 z19 卫星图：大环岛（沥青环道、土黄色中央圆岛、白色标线、北口斑马线），
+ // 南侧为放射状扇形铺装。原小型绿岛与球形灌木予以移除。
+ group('校前广场 · 环岛与扇形铺装','paving')
+ {
+  const Z=-1.33,cx=117.5,cy=-233.5,R=22.4,ri=11.0
+  const ring=(r0,r1,z,c,n=64)=>{
+   for(let i=0;i<n;i++){
+    const a=i/n*2*pi,b=(i+1)/n*2*pi
+    face([[cx+r0*cos(a),cy+r0*sin(a),z],[cx+r1*cos(a),cy+r1*sin(a),z],[cx+r1*cos(b),cy+r1*sin(b),z],[cx+r0*cos(b),cy+r0*sin(b),z]],c)
+   }
+  }
+  ring(R,R+.5,Z+.075,0xc2beb2)
+  ring(ri+1.05,R,Z+.07,0x7c807e)
+  ring(ri,ri+1.05,Z+.13,0xd8d2c4,56)
+  ring(ri-.55,ri,Z+.19,0xcdbfa6,56)
+  ring(0,ri-.55,Z+.21,0xb78c62,56)
+  ring(0,.65,Z+.22,0xa67a52,16)
+  for(const [r,n] of [[15.3,40],[18.7,48]])for(let i=0;i<n;i++){
+   const a=i/n*2*pi,b=a+(2*pi/n)*.46,z=Z+.083
+   face([[cx+r*cos(a),cy+r*sin(a),z],[cx+(r+.17)*cos(a),cy+(r+.17)*sin(a),z],[cx+(r+.17)*cos(b),cy+(r+.17)*sin(b),z],[cx+r*cos(b),cy+r*sin(b),z]],0xe9e7df)
+  }
+  for(const r of [11.9,21.5])ring(r,r+.15,Z+.082,0xe6e4dc)
+  for(let i=0;i<12;i++)box(112.9+i*1.08,-207.6,Z+.085,.5,3.6,.012,0xeceae2)
+  const fx=98.7,fy=-275.5,fz=Z+.08
+  const fan=(r0,r1,a0,a1,c,n=1)=>{for(let i=0;i<n;i++){
+   const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n
+   face([[fx+r0*cos(a),fy+r0*sin(a),fz],[fx+r1*cos(a),fy+r1*sin(a),fz],[fx+r1*cos(b),fy+r1*sin(b),fz],[fx+r0*cos(b),fy+r0*sin(b),fz]],c)
+  }}
+  fan(5.4,23.2,0,pi,0xc9bda4,26)
+  for(let i=0;i<13;i+=2)fan(5.4,23.2,i*pi/13,(i+1)*pi/13,0xd9cfb6)
+  for(let i=0;i<26;i++){
+   const a=i*pi/26,b=a+.012,z=fz+.012
+   face([[fx+5.4*cos(a),fy+5.4*sin(a),z],[fx+23.2*cos(a),fy+23.2*sin(a),z],[fx+23.2*cos(b),fy+23.2*sin(b),z],[fx+5.4*cos(b),fy+5.4*sin(b),z]],0xa99f8a)
+  }
+  fan(2.3,5.4,0,2*pi,0xd8d1c0,28)
+  fan(0,2.3,0,2*pi,0xb9ad95,20)
+ }
  for(let [x,y] of [[65,-259],[53,-251],[42,-243]])for(let i=0;i<9;i++)box(x+i*.72,y+i*1.12,-1.229,3.8,.62,.038,0xf1f0df,-.56)
  group('马金溪 · 岸线')
  for(let [p] of soil.bank)slab(p,-3.48,-2.72,0xbeb9a3)
