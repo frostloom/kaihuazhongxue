@@ -110,7 +110,50 @@ function orchard(){
   }
  }
 }
-export function landscape(){land();scenery();orchard()}
+export function landscape(){land();scenery();wall();orchard()}
+
+// 校园外围铁艺栏杆：矮墙压顶、白色方管栏杆，顶部每开间装金色五瓣花饰。
+function wall(){
+ const M=group('校园围墙 · 铁艺花饰栏杆模块')
+ const iron=0xe2e4de,iron2=0xcfd3cd,gold=0xd9aa50,gold2=0xc25a3a
+ box(1.5,0,.19,3.0,.26,.46,0x98968c)
+ box(1.5,0,.44,3.0,.32,.06,0xb8b5aa)
+ box(0,0,1.0,.17,.17,2.0,iron)
+ box(0,0,2.03,.22,.22,.07,0xf1f0e8)
+ tube(0,0,2.06,.07,.02,.18,gold,8)
+ box(1.5,0,1.9,2.84,.055,.055,iron)
+ box(1.5,0,.62,2.84,.045,.045,iron)
+ for(let k=0;k<11;k++){
+  const x=.26+k*.248
+  box(x,0,1.28,.032,.032,1.28,iron)
+  tube(x,0,1.92,.03,.004,.15,iron2,4)
+ }
+ for(const x of [.82,1.5,2.18]){
+  rod([x,0,1.92],[x,0,2.07],.013,0xb9944a,5)
+  const cz=2.17
+  for(let j=0;j<5;j++){
+   const a=j*2*pi/5+pi/2,ca=cos(a),sa=sin(a),px=-sa*.046,pz=ca*.046
+   const tip=[x+ca*.135,0,cz+sa*.135],l=[x+ca*.052+px,0,cz+sa*.052+pz],r=[x+ca*.052-px,0,cz+sa*.052-pz]
+   face([[x,.016,cz],add(l,[0,.016,0]),add(tip,[0,.016,0]),add(r,[0,.016,0])],j%2?gold:tint(gold,.94))
+   face([[x,-.016,cz],add(r,[0,-.016,0]),add(tip,[0,-.016,0]),add(l,[0,-.016,0])],j%2?tint(gold,.92):gold)
+  }
+  for(const s of [1,-1]){
+   const p=Array.from({length:8},(_,i)=>[x+cos(i*pi/4)*.038,s*.022,cz+sin(i*pi/4)*.038])
+   face(s>0?p:p.reverse(),gold2)
+  }
+ }
+ group('校园围墙')
+ const gaps=[[95.5,-208.5,12.6],[-4.4,248.7,8]]
+ for(const [a,b] of edges(boundary)){
+  const dx=b[0]-a[0],dy=b[1]-a[1],L=hypot(dx,dy),ux=dx/L,uy=dy/L,ang=atan2(dy,dx)
+  const n=max(1,round(L/3)),step=L/n
+  for(let i=0;i<n;i++){
+   const x=a[0]+ux*i*step,y=a[1]+uy*i*step,mx=x+ux*step*.5,my=y+uy*step*.5
+   if(gaps.some(([gx,gy,r])=>hypot(mx-gx,my-gy)<r))continue
+   copy(M,x,y,ground(mx,my)-.03,step/3,ang)
+  }
+ }
+}
 
 function groundFace(p,c,dz=0){
  // Bisect long edges in the sloped sections to match the graded lawns.

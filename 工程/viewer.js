@@ -6,6 +6,26 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {canopy,shadeMap,autumnFloor,grove,verges} from './foliage.js'
 import {ground} from './height.js'
 import buildings from '../考据/cad/buildings.json'
+// 三栋教学楼西南角首层阶梯教室（与 classrooms.js lecture() 一致）：可经西墙门洞入内。
+const rooms=[
+ {c:[-85.9,-63.7],d:[-85.9,-75.7],e:[-68.5,-75.8],f:[-68.5,-67.3],j:[-82.1,-67.22]},
+ {c:[-62.0,-105.4],d:[-62.0,-117.5],e:[-44.6,-117.5],f:[-44.6,-109.0],j:[-58.5,-109.0]},
+ {c:[-38.2,-147.7],d:[-38.1,-159.1],e:[-20.8,-159.1],f:[-20.9,-150.7],j:[-34.5,-150.7]}
+].map(({c,d,e,f,j})=>{
+ const xW=Math.max(c[0],d[0])+.6,xE=Math.min(e[0],f[0])-.6,yS=Math.min(d[1],e[1])+.6,yN=Math.max(f[1],j[1])-.6,yE=c[1]-.6
+ const xM=j[0],xF=xM+.5,pitch=(xE-xF)/10,x0=Math.min(c[0],d[0]),door=[x0-.95,x0+.8,c[1]-2.4,c[1]-.92]
+ return {xW,xE,yS,yN,yE,xM,xF,pitch,jY:j[1],door,
+  contains:(x,y)=>(x>xW&&x<xE&&y>yS&&y<yN)||(x>xW&&x<xM-.6&&y>yN&&y<yE),
+  inDoor:(x,y)=>x>door[0]&&x<door[1]&&y>door[2]&&y<door[3]}
+})
+function roomFloor(x,y){
+ for(const R of rooms)if(R.contains(x,y)){
+  if(x<R.xF)return y>R.jY?.02:.2
+  return Math.min(10,Math.floor((x-R.xF)/R.pitch)+1)*.2
+ }
+ return 0
+}
+function eyeBase(x,y){return rooms.some(R=>R.contains(x,y)||R.inDoor(x,y))?.02:approach(x,y)}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const icons={
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
@@ -29,9 +49,9 @@ renderer.shadowMap.autoUpdate=false
 const draw=daylight(renderer)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.38,3600)
 const controls=new OrbitControls(camera,canvas)
-controls.enableDamping=true;controls.dampingFactor=.095;controls.maxPolarAngle=2.17
-controls.minDistance=5;controls.maxDistance=910;controls.screenSpacePanning=false
-controls.zoomToCursor=true;controls.zoomSpeed=1.1
+controls.enableDamping=true;controls.dampingFactor=.095;controls.maxPolarAngle=1.6
+controls.minDistance=1.5;controls.maxDistance=910;controls.screenSpacePanning=false
+controls.zoomToCursor=true;controls.zoomSpeed=1.25
 const ambient=new T.HemisphereLight(0xddeaff,0xd3ccc4,1.85)
 const sun=new T.DirectionalLight(0xfff2da,2.15)
 sun.position.set(-245,340,226);sun.castShadow=true
@@ -195,11 +215,12 @@ const places=[
  ['图书馆门厅','崇文馆弧廊',[-89.74,1.25,2.58],[-121.75,-2.59,7.85],[-102,-5,2.1],[-121.75,-5.1,5.3]],
  ['弘毅楼入口','校训墙',[81.42,-162.89,2.12],[92.6,-157.48,4.34],[82.2,-162.49,2],[92.6,-157.48,2.91]],
  ['B 栋副梯','二层平台',P(94,-10,11),P(103.835,-4.04,6.6),P(88,-9.83,2),P(104,-9.83,6.5)],
- ['大道东侧','双臂灯 · 宣传栏',P(16.8,11.27,1.72),P(103,11.56,6.44),P(16.8,11.27,1.72),P(103,11.56,6.44)]
+ ['大道东侧','双臂灯 · 宣传栏',P(16.8,11.27,1.72),P(103,11.56,6.44),P(16.8,11.27,1.72),P(103,11.56,6.44)],
+ ['阶梯教室','思齐楼 · 120 座',[-99.5,-59.5,5.4],[-84.6,-66.4,2.0],[-46.2,-110.9],[-57,-111.8,2.3]]
 ]
 const tags=[
  ['斜顶景石',19,...P(-.92,17.79,2.2)],['孔子像',17,...P(12,7,4.3)],['南门校名墙',13,89.36,-211.73,2.4],['状元亭',14,65.56,-236.41,4.2],['北门校名墙',15,-7.65,247.21,3.4],['A 栋副梯',12,...P(55.82,-6,6.36)],['B 栋副梯',23,...P(103.83,-6,6.36)],['银杏大道',1,59,-128,11],['集成楼',1,30,-107,26],['笃志楼',2,-59,-58,25],['思齐楼',2,-30,-102,24],['致远楼',2,-5,-143,24],['知行楼',2,25,-190,24],['弘毅楼',22,112,-148,25],
- ['崇文馆',3,-139,-8,25],['崇化广场',3,-62,-12,3],['图书馆',21,-121,-5,6],['风雨馆',4,-60,143,25],['游泳池',4,-5,121,4],['田径场',5,67,140,4],['思源楼',6,78,16,18],['兰馨苑',7,199,-55,27],['文馨居',7,101,-65,26],['德馨楼',7,193,-128,25],['逸心阁',8,-98,-127,14],['南门',9,100,-207,7],['篮球场',4,-151,84,6],['一品梧墅',11,246,-286,18],['崇化高级中学',11,246,159,27],['马金溪',10,-290,-48,0]
+ ['崇文馆',3,-139,-8,25],['崇化广场',3,-62,-12,3],['图书馆',21,-121,-5,6],['风雨馆',4,-60,143,25],['游泳池',4,-5,121,4],['田径场',5,67,140,4],['思源楼',6,78,16,18],['兰馨苑',7,199,-55,27],['文馨居',7,101,-65,26],['德馨楼',7,193,-128,25],['逸心阁',8,-98,-127,14],['南门',9,100,-207,7],['篮球场',4,-151,84,6],['一品梧墅',11,246,-286,18],['崇化高级中学',11,246,159,27],['马金溪',10,-290,-48,0],['阶梯教室',25,-53.3,-111.3,6.0]
 ]
 let walkLift=0,selected=0,tween=null,walking=false,dirty=true,labels=false,ready=false
 let yaw=0,pitch=0,down=null,activeKeys=new Set(),prevTime=performance.now()
@@ -238,7 +259,7 @@ function go(i,immediate=false){
  let ratio=innerWidth/innerHeight
  if(ratio<.88&&i===0)pos.set(192,515,306)
  if(ratio<.88&&i===1)pos.set(71.83,2.42,158.52)
- const closeUp=[1,9,12,13,14,15,16,17,19,20,21,22,23,24].includes(i)
+ const closeUp=[1,9,12,13,14,15,16,17,19,20,21,22,23,24,25].includes(i)
  if(ratio<.88&&i===9){pos.copy(V(...P(-48,3.95,3.8)));target.copy(V(...P(0,3.8,10.48)))}
  camera.fov=closeUp?Math.min(76,42*Math.max(1,.88/ratio)):42
  camera.updateProjectionMatrix()
@@ -263,7 +284,7 @@ function toggleWalk(){
  tween=null;controls.enabled=false;camera.fov=innerWidth<innerHeight?68:57;camera.updateProjectionMatrix()
  const [x,y]=places[selected][4],target=V(...places[selected][5])
  walkLift=selected===16?4.75:0
- camera.position.copy(V(x,y,approach(x,y)+1.76+walkLift))
+ camera.position.copy(V(x,y,eyeBase(x,y)+1.76+walkLift+roomFloor(x,y)))
  let v=target.sub(camera.position).normalize()
  yaw=Math.atan2(-v.x,-v.z);pitch=Math.asin(v.y)
  walking=true;viewText();dirty=true
@@ -274,6 +295,7 @@ function step(dt){
  const d=dt*(A.has('ShiftLeft')||A.has('ShiftRight')?10:4.7)/Math.max(1,Math.hypot(fb,side))
  const p=camera.position
  function open(x,y){
+  for(const R of rooms)if(R.contains(x,y)||R.inDoor(x,y))return true
   if(x>-20&&x<10&&y>105&&y<164)return false
   let within=false
   for(let j=campus.length-1,i=0;i<campus.length;j=i++){
@@ -317,7 +339,7 @@ function step(dt){
   else if(open(p.x,y))p.z=-y
   walkLift=stairLevel(p.x,-p.z,walkLift)??walkLift
   }
-  p.y=approach(p.x,-p.z)+1.76+walkLift;dirty=true
+  p.y=eyeBase(p.x,-p.z)+1.76+walkLift+roomFloor(p.x,-p.z);dirty=true
  }
 }
 controls.addEventListener('start',()=>{tween=null})

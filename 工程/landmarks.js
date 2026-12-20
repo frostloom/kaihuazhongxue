@@ -4,7 +4,7 @@ import {ground} from './height.js'
 import {threshold,world as W} from './stairPlan.js'
 // 北门甩项确认单仅保留旧门牌、伸缩门、景墙和石鼓，不放原方案的大置石。
 export function landmarks(word){
- for(const [title,material,tint,v,tris] of parts){
+ for(const [title,material,tint0,v,tris] of parts){
   const treatment=title.includes('斜顶景石')?'rock':material==='gold'?'gilding':material
   group(title+' · '+({bronze:'铜字',gilding:'萬世師表',statue:'石雕',rock:'天然石',granite:'芝麻灰'})[treatment],treatment)
   const norm=material==='statue'?v.map(()=>[0,0,0]):null
@@ -14,7 +14,17 @@ export function landmarks(word){
     for(let i of tri)norm[i]=add(norm[i],n)
    }
   }
-  for(let [a,b,c] of tris)face([v[a],v[b],v[c]],tint,norm?[a,b,c].map(i=>unit(norm[i])):null)
+  // 南门校名墙 2022 实拍为浅色花岗岩墙面、金色铜字；斜顶景石加天然石面深浅变化。
+  const col0=title.includes('南门校名墙')?(material==='bronze'?0xb5823f:tint(tint0,1.13)):tint0
+  for(const [a,b,c] of tris){
+   let col=col0
+   if(treatment==='rock'){
+    const p=[v[a],v[b],v[c]],m=unit(add(add(p[0],p[1]),p[2]))
+    const k=.88+.16*sin(m[0]*11.3+m[1]*7.1+m[2]*5.7)+.1*sin(m[0]*23.1-m[2]*17.3)
+    col=tint(tint0,k)
+   }
+   face([v[a],v[b],v[c]],col,norm?[a,b,c].map(i=>unit(norm[i])):null)
+  }
  }
  court()
  group('北门 · 文化景墙')
@@ -75,6 +85,34 @@ export function landmarks(word){
  }
  box(...at(4.14,.84),.434,.548,1.67,steel,.386)
  box(...at(4.14,1.15),.372,.562,.643,slate,.386)
+ // 南门 · 伸缩门：海大 02 号实拍的不锈钢交叉格栅伸缩门，平时收拢停靠在东侧门柱内侧。
+ group('南门 · 伸缩门')
+ {
+  const steel2=0xb2b8b9, dark=0x4d5456
+  const A2=Math.atan2(W(0,1,0)[1]-W(0,0,0)[1],W(0,1,0)[0]-W(0,0,0)[0])
+  const sLine=r=>-1.08+(r+4.12)*(1.30/19.45)+.42
+  const at=(r,z)=>{const [x,y]=W(sLine(r),r,0);return [x,y,z]}
+  const [gx,gy]=at(14,0),z0=ground(gx,gy)
+  const put=(r,z,w,d,h,c)=>box(...at(r,z),w,d,h,c,A2)
+  for(let k=0;k<7;k++){
+   const r=13.30+k*.21
+   for(const rr of [r,r+.21]){
+    rod(at(rr,z0+.06),at(rr,z0+1.62),.031,steel2,6)
+    put(rr,z0+.045,.09,.2,.09,dark)
+   }
+   for(const z of [.28,.74]){
+    rod(at(r,z0+z),at(r+.21,z0+z+.52),.019,dark,5)
+    rod(at(r,z0+z+.52),at(r+.21,z0+z),.019,dark,5)
+   }
+   put(r+.105,z0+.15,.2,.07,.24,dark)
+   rod(at(r,z0+1.46),at(r+.21,z0+1.46),.024,steel2,5)
+  }
+  put(15.16,z0+.84,.62,.38,1.68,steel2)
+  put(15.16,z0+1.70,.66,.42,.08,0xc9ced0)
+  put(15.16,z0+.46,.54,.40,.92,dark)
+  put(15.16,z0+1.80,.16,.16,.12,0xb6392e)
+  for(const rr of [14.95,15.37])put(rr,z0+.09,.12,.42,.18,0x3a4042)
+ }
  group('南门 · 灯杆与石凳')
  for(let [x,y] of [[89.59,-230.81]]){
   tube(x,y,-1.34,.19,.075,9.76,0x54595a)

@@ -1,4 +1,4 @@
-import {slab,edges,rod,mix,tint,face,tube} from './mesh.js'
+import {slab,edges,rod,mix,tint,face,tube,box} from './mesh.js'
 
 // Heights are metres above the academic buildings' ground floor. The 2026
 // architectural set 24E51–24E66 shows the classrooms opening onto SOUTH galleries.
@@ -95,15 +95,76 @@ function rear(F,open){
 }
 // Lecture rooms extend to the south-west of the raised teaching blocks.
 // These are one storey, with a parapet around the low roof.
+// 三栋楼西南角的首层阶梯教室（120 人）：空心墙体、阶梯座席、讲台与黑板，可经西墙门洞进入。
 function lecture(p,frame){
  const [,b,c,d,e,f]=p
  // The stair-room roof stops at the south gallery. Only the narrow return
  // next to the western wall extends as far north as the service core.
  const junction=[b[0],f[1]+(b[0]-f[0])*(e[1]-d[1])/(e[0]-d[0])]
  const low=[c,d,e,f,junction,b]
- slab(low,-1.06,4.5,paint,roof)
+ const top=4.5,ceil=4.12
+ slab(low,-1.06,.02,paint,0xc9c0af)
+ const wallT=.3,wallTop=top-.004
+ for(let i=0;i<low.length;i++){
+  const a=low[i],b2=low[(i+1)%low.length],F=frame(a,b2),{L}=F
+  const zm=(wallTop-.1)/2,hm=wallTop+.1
+  if(i===0){
+   // 西墙北段门洞（进入阶梯教室）；门扇向室内开启。
+   const door0=1.0,door1=2.32,doorH=2.36
+   F.B(door0/2,-wallT/2,zm,door0,wallT,hm,paint)
+   F.B((door1+L)/2,-wallT/2,zm,L-door1,wallT,hm,paint)
+   F.B((door0+door1)/2,-wallT/2,(doorH+wallTop)/2,door1-door0,wallT,wallTop-doorH,paint)
+   const h0=F.P(door0,-wallT+.04),h1=F.P(door1,-wallT+.04)
+   rod(P3(h0,.02),P3(h0,doorH),.04,0x6f5238,6);rod(P3(h1,.02),P3(h1,doorH),.04,0x6f5238,6)
+   F.Q((door0+door1)/2,.012,doorH+.34,1.42,.3,0x2d4f68)
+   F.Q((door0+door1)/2,.016,doorH+.34,1.3,.21,0x3f6785)
+   const leaf=F.P(door0-.06,-.62)
+   box(leaf[0],leaf[1],doorH/2,1.2,.055,doorH-.06,0x8a6846,F.A+Math.PI/2-.12)
+  }else F.B(L/2,-wallT/2,zm,L,wallT,hm,paint)
+ }
+ slab(low,ceil,top,paint,roof)
+ function P3(q,z){return [q[0],q[1],z]}
+ // 室内：讲台、黑板、十排阶梯座席与顶灯。
+ const xW=Math.max(c[0],d[0])+wallT,xE=Math.min(e[0],f[0])-wallT,xM=junction[0]
+ const yS=Math.min(d[1],e[1])+wallT,yN=Math.max(f[1],junction[1])-wallT,yE=c[1]-wallT
+ const xF=xM+.5,pitch=(xE-xF)/10,rows=10,seats=12,rise=.2
+ // 讲台
+ slab([[xW,yS],[xF,yS],[xF,yN+.36],[xW,yN+.36]],.02,rise,0x9c8b70,0xb6a184)
+ // 讲桌
+ box(xW+.95,(yS+yN)/2,rise+.76,1.12,.52,.78,0x9a6f48)
+ box(xW+.95,(yS+yN)/2,rise+1.16,1.18,.56,.045,0xa87a50)
+ box(xW+.42,(yS+yN)/2,rise+.4,.08,.5,.76,0x7d5a3c)
+ // 黑板与边框（西墙）
+ box(xW+.035,(yS+yE)/2,1.86,.06,5.6,1.62,0x8a6a48)
+ box(xW+.07,(yS+yE)/2,1.86,.05,5.42,1.44,0x2b4a3d)
+ box(xW+.075,(yS+yE)/2,1.12,.09,5.5,.07,0x8a6a48)
+ for(let k=0;k<rows;k++){
+  const xa=xF+k*pitch,xb=xa+pitch,z=(k+1)*rise
+  box((xa+xb)/2,(yS+yN)/2,z/2,pitch,yN-yS,z,k%2?0xb3a184:0xb8a78a)
+  const deskX=xa+.2,wD=(yN-yS)-1.0,yc=(yS+yN)/2
+  box(deskX,yc,z+.76,.42,wD,.05,0xa87a50)
+  box(deskX-.16,yc,z+.44,.04,wD-.06,.6,0x9c7149)
+  for(const s of [-1,1])box(deskX+.02,yc+s*(wD/2-.12),z+.38,.32,.07,.72,0x8a6542)
+  const y0=yS+.52,p=(wD)/seats
+  for(let j=0;j<seats;j++){
+   const y=y0+j*p
+   box(xb-.34,y,z+.44,.4,.46,.06,0x9a6c45)
+   box(xb-.12,y,z+.72,.055,.47,.5,0x8f623d)
+   box(xb-.34,y,z+.24,.3,.36,.4,0x7f5a3a)
+  }
+ }
+ for(const x of [xF+1.6,xF+5*pitch,xF+8.4*pitch])for(const dy of [-1.85,1.85])
+  box(x,(yS+yN)/2+dy,ceil-.035,1.15,.28,.05,0xf7f5ea)
  const front=frame(d,e)
  const {B,L}=front
+ // 室内南墙高窗贴面，与室外七樘窗对应。
+ for(let i=0;i<7;i++){
+  const x=2.74+i*1.605
+  B(x,-wallT-.014,2.74,.86,.028,2.3,0x6d8794)
+  for(const k of [-.28,0,.28])B(x+k,-wallT-.024,2.74,.045,.036,2.32,0xe6e2d4)
+  B(x,-wallT-.03,3.905,.98,.07,.07,0xe6e2d4)
+  B(x,-wallT-.03,1.585,.98,.08,.06,0xe6e2d4)
+ }
  const side=frame(c,d)
  const end=frame(e,f)
  for(const F of [side,front,end]){
