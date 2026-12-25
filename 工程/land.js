@@ -1,7 +1,7 @@
 import {surroundings,districtMask} from './surroundings.js'
 import {avenue,planting,local} from './avenue.js'
 import {group,copy,rand,unit,cross,sub,mix,tint,ring,add,tube,slab,box,beam,face,rod,pi,pick,cos,sin,hypot,min,max,round,abs,edges,atan2} from './mesh.js'
-import {ground,smooth} from './height.js'
+import {ground,smooth,stairOffset} from './height.js'
 import soil from './terrain.json'
 import map from '../考据/地图/map.json'
 import buildings from '../考据/cad/buildings.json'
@@ -48,6 +48,8 @@ function orchard(){
   seen.push([x,y])
  }
  console.log('Campus trees',47+seen.length)
+ // Landscape plan 1150F, the tree at the corner of the L-shaped seat.
+ tree(81.15,-228.023,-.963,1,.86)
  const hills=[]
  for(let i=0;i<5;i++){
    let g=group('山林_'+i,'forest'+i)
@@ -163,9 +165,12 @@ function groundFace(p,c,dz=0){
   const d=hypot(...sub(u,v))
   if(d>large){large=d;i=j}
  }
- if(large>5.2){
+ // Keep the mesh under the stone treads, including faces that span the entire shallow channel.
+ const nearStair=large>.5 && max(a[0],b[0],c1[0])>-83 && min(a[0],b[0],c1[0])<-11 &&
+    p.some(q=>stairOffset(...q)>-.7) && p.some(q=>stairOffset(...q)<7.3)
+ if(large>5.2||nearStair){
   const u=p[i],v=p[(i+1)%3],w=p[(i+2)%3],m=mix(u,v,.5)
-  if(large>32||abs(ground(...u)-ground(...v))>.03||abs(ground(...m)-ground(...u))>.025){
+  if(nearStair||large>32||abs(ground(...u)-ground(...v))>.03||abs(ground(...m)-ground(...u))>.025){
    groundFace([u,m,w],c,dz);groundFace([m,v,w],c,dz);return
   }
  }
@@ -202,7 +207,7 @@ function land(){
  // Stone inlays in the square and the two rows of planting beds along the avenue.
  group('崇化广场 · 旗台')
  // Diagonal stair-edge of the square: trim the inlay grid so it stops at the stair line.
- const stairY=x=>-42+.338*(x+77)
+ const stairY=x=>-40.2+.3471*(x+79.5)
  for(let j=0;j<2;j++)for(let i=-4;i<=4;i++){
   let x=-65,y=-12
   if(j===0){
@@ -210,77 +215,128 @@ function land(){
    if(ya<12)box(x+i*7,(ya+12)/2,.011,.16,12-ya,.021,0x81949c)
   }else{
    const yy=y+i*6
-   const xb=yy<stairY(-37)?min(-37,(yy+42)/.338-77-.45):-37
+   const xb=yy<stairY(-37)?min(-37,(yy+40.2)/.3471-79.5-.45):-37
    if(xb>-93)box((-93+xb)/2,yy,.014,xb+93,.15,.019,0x81949c)
   }
  }
  for(const [r,c,h] of [[9,0xb4b4ac,.036],[8.5,0xe5d8c6,.052],[6.4,0xa9b4b7,.075],[6.1,0xd3ccbb,.092]])tube(-65,-12,.019,r,r,h,c,48)
- // Flag-raising platform: stone podium with east steps, maroon panel balustrade and cream posts/top rail (cf. 可研 p-20 photo).
+ // Flag-raising platform（2026 总图：4.74 × 2.97 m 旋转台体，长轴 SSE，北、西、南三面短台阶；
+ // 可研 p-20 实拍：暗红板饰台身 + 深色勒脚、浅色石栏杆与柱头、白石踏步与斜扶手、白旗杆）。
  {
-  const fx0=-96.8,fx1=-91.9,fy0=-14.6,fy1=-3.4,zt=.975,maroon=0x7b3b32,cream=0xe8dfca
-  box((fx0+fx1)/2,(fy0+fy1)/2,(zt-.05)/2,fx1-fx0,fy1-fy0,zt+.05,0xd2cbbb)
-  box((fx0+fx1)/2,(fy0+fy1)/2,zt-.02,fx1-fx0-.24,fy1-fy0-.24,.04,0xdcd5c5)
-  box((fx0+fx1)/2,(fy0+fy1)/2,zt+.002,fx1-fx0-.9,fy1-fy0-1.2,.012,0xc79a8e)
-  for(let k=0;k<4;k++){
-   const sx=fx1+(k+.5)*.32,top=zt-.195*(k+1)
-   box(sx,-9,(top-.22)/2+.01,.32,3.2,top+.22,0xc9c2b2)
-   box(sx+.13,-9,top+.004,.05,3.2,.014,0xb3ac9c)
+  const cx=-94.44,cy=-9.74,lx=.352,ly=-.937,ex=.937,ey=.352,ang=atan2(ly,lx)
+  const W=(u,v,z)=>[cx+u*lx+v*ex,cy+u*ly+v*ey,z]
+  const B=(u,v,z,w,d,h,c)=>box(cx+u*lx+v*ex,cy+u*ly+v*ey,z,w,d,h,c,ang)
+  const zd=.90,maroon=0x6e392f,stoneC=0xd6d3c9,Z0=zd+.08
+  B(0,0,.06,4.80,3.03,.12,0x3b3835)
+  B(0,0,(zd-.10)/2,4.74,2.97,zd+.10,maroon)
+  for(let k=-2;k<=2;k++)for(const s of [-1,1]){
+   B(k*.95,s*1.495,zd*.5,.035,.03,zd-.22,tint(maroon,.72))
+   if(k<2)B(k*.95+.475,s*1.495,zd*.5,.03,.03,zd-.22,tint(maroon,.72))
   }
-  const rail=(ax,ay,bx,by)=>{
-   const dx=bx-ax,dy=by-ay,L=hypot(dx,dy),ang=atan2(dy,dx),n=max(1,round(L/1.38))
+  for(let k=-1;k<=1;k++)for(const s of [-1,1]){
+   B(s*2.38,k*.99,zd*.5,.03,.035,zd-.22,tint(maroon,.72))
+   if(k<1)B(s*2.38,k*.99+.495,zd*.5,.03,.035,zd-.22,tint(maroon,.72))
+  }
+  B(0,0,zd+.03,4.86,3.09,.08,stoneC)
+  B(0,0,zd+.073,4.6,2.83,.014,0xcfcabd)
+  // 北台阶（u−，5 级，宽 2.62 m）
+  for(let k=0;k<4;k++)B(-2.37-(k+.5)*.27,-.17,zd-.18*(k+1)-.12,.27,2.62,.24,stoneC)
+  // 西台阶（v−，4 级，宽 2.0 m）
+  for(let k=0;k<3;k++)B(-.05,-1.49-(k+.5)*.35,zd-.225*(k+1)-.14,2.0,.35,.28,stoneC)
+  // 南台阶（u+，4 级，宽 1.46 m）
+  for(let k=0;k<3;k++)B(2.37+(k+.5)*.35,.76,zd-.225*(k+1)-.14,.35,1.46,.28,stoneC)
+  // 台阶两侧斜扶手与下端立柱
+  const slopeRail=(a,b)=>{
+   rod(a,b,.038,0xdedbd1,8)
+   rod(add(a,[0,0,-.22]),add(b,[0,0,-.22]),.026,0xdedbd1,6)
+  }
+  for(const u of [-1.12,1.02]){
+   slopeRail(W(u,-1.52,zd+.86),W(u,-2.58,.43))
+   B(u,-2.56,.21,.09,.09,.46,stoneC)
+  }
+  for(const v of [-.05,1.56]){
+   slopeRail(W(2.40,v,zd+.86),W(3.46,v,.43))
+   B(3.44,v,.21,.09,.09,.46,stoneC)
+  }
+  for(const v of [-1.50,1.16]){
+   slopeRail(W(-2.40,v,zd+.86),W(-3.50,v,.43))
+   B(-3.48,v,.21,.09,.09,.46,stoneC)
+  }
+  // 台面石栏杆：朝广场一侧（v+）整段；西、南两侧在台阶处留口。
+  const deckRail=(a,b)=>{
+   const [wx0,wy0]=W(a[0],a[1],0),[wx1,wy1]=W(b[0],b[1],0)
+   const dx=wx1-wx0,dy=wy1-wy0,L=hypot(dx,dy),ra=atan2(dy,dx),n=max(1,round(L/1.15))
    for(let i=0;i<=n;i++){
-    const t=i/n,x=ax+dx*t,y=ay+dy*t
-    box(x,y,zt+.58,.15,.15,1.16,cream,ang)
-    box(x,y,zt+1.19,.2,.2,.07,tint(cream,1.05),ang)
-    tube(x,y,zt+1.22,.09,.02,.1,0xd9b25a,8)
+    const x=wx0+dx*i/n,y=wy0+dy*i/n
+    box(x,y,Z0+.44,.17,.17,.88,stoneC,ra)
+    box(x,y,Z0+.91,.23,.23,.06,0xe2dfd5,ra)
+    tube(x,y,Z0+.94,.078,.02,.1,0xe6e3d9,8)
    }
-   box((ax+bx)/2,(ay+by)/2,zt+.07,.1,L,.14,0xbfb8a8,ang)
-   box((ax+bx)/2,(ay+by)/2,zt+.47,.055,L-.1,.68,maroon,ang)
-   box((ax+bx)/2,(ay+by)/2,zt+.47,.085,L-.14,.1,tint(maroon,.82),ang)
-   box((ax+bx)/2,(ay+by)/2,zt+.92,.16,L+.16,.1,cream,ang)
+   box((wx0+wx1)/2,(wy0+wy1)/2,Z0+.86,L,.15,.13,0xdedbd1,ra)
+   box((wx0+wx1)/2,(wy0+wy1)/2,Z0+.14,L,.085,.075,stoneC,ra)
+   for(let i=0;i<n;i++)for(const f of [.25,.5,.75]){
+    const x=wx0+dx*(i+f)/n,y=wy0+dy*(i+f)/n
+    box(x,y,Z0+.5,.055,.055,.72,stoneC,ra)
+   }
   }
-  const rx0=fx0+.12,rx1=fx1-.12,ry0=fy0+.12,ry1=fy1-.12
-  rail(rx0,ry0,rx1,ry0);rail(rx1,ry1,rx0,ry1);rail(rx0,ry1,rx0,ry0)
-  rail(rx1,ry0,rx1,-10.6);rail(rx1,-7.4,rx1,ry1)
-  for(const sy of [-10.6,-7.4]){
-   rod([rx1,sy,zt+.95],[fx1+1.24,sy,.74],.032,cream,6)
-   box(rx1,sy,zt+.5,.13,.13,1.0,cream)
-   box(fx1+1.24,sy,.36,.1,.1,.72,cream)
+  deckRail([-2.30,1.42],[2.30,1.42])
+  deckRail([-2.30,-1.42],[-1.12,-1.42])
+  deckRail([1.02,-1.42],[2.30,-1.42])
+  deckRail([2.30,-1.42],[2.30,-.04])
+  deckRail([-2.30,1.14],[-2.30,1.42])
+  // 三根白色旗杆（中杆最高），中杆挂国旗
+  const poles=[]
+  for(const [u,hh] of [[-2,14.7],[0,15.9],[2,14.7]]){
+   const [px,py]=W(u,-.2,0)
+   tube(px,py,zd+.55,.17,.17,.44,0xc9cccc,14)
+   tube(px,py,zd+.95,.1,.06,hh,0xe9ecec,12)
+   tube(px,py,zd+.95+hh-.02,.068,.02,.15,0xd9b25a,8)
+   poles.push([px,py,zd+.95+hh])
+  }
+  const [fx,fy,fz]=poles[1],ft=fz-.25
+  // Both faces and the five stars follow the same folded 30 by 20 grid.
+  const cloth=(u,v,side)=>[fx+.12*u,fy+.157*sin(.245*u)+side,ft-.12*v-.014*u]
+  for(const side of [-1,1]){
+   for(let i=0;i<60;i++){
+    const a=i/2,b=a+.5,d=.003*side
+    const p=[cloth(a,0,d),cloth(b,0,d),cloth(b,20,d),cloth(a,20,d)]
+    face(side>0?p:p.reverse(),0xe13223)
+   }
+   const star=(u,v,r,tilt)=>{
+    const point=(i,t)=>{
+     const a=tilt+i*pi/5,len=(i%2?.382:1)*r*t
+     return cloth(u+sin(a)*len,v-cos(a)*len,.014*side)
+    }
+    for(let i=0;i<10;i++)for(let j=0;j<4;j++){
+     const p=[point(i,j/4),point(i,(j+1)/4),point(i+1,(j+1)/4)]
+     if(j)p.push(point(i+1,j/4))
+     face(side>0?p:p.reverse(),0xffdd4f)
+    }
+   }
+   star(5,5,3,0)
+   for(const [u,v] of [[10,2],[12,4],[12,7],[10,9]])star(u,v,1,atan2(5-u,v-5))
   }
  }
- for(let j=-1;j<=1;j++)tube(-94,-9+j*2,.96,.125,.068,16-abs(j),0xd9e0e1)
- // Long stair from 崇化广场 down to the teaching-building forecourt (satellite: white band along the SE edge of the square).
+ // Long stair from 崇化广场 down to the teaching-building forecourt（卫星图：沿广场东南缘的白色长阶梯，
+ // 约 67 m、宽约 2 m，分格接缝清楚；自广场及顶沿石向下 5 级白花岗岩踏步，下到低 0.9 m 的前庭通道）。
  group('崇化广场 · 东南长阶梯')
  {
-  const A=[-77,-42],B=[-16.1,-21.4],ang=atan2(B[1]-A[1],B[0]-A[0]),len=hypot(B[0]-A[0],B[1]-A[1])
+  const A=[-79.5,-40.2],B=[-16.4,-18.3],ang=atan2(B[1]-A[1],B[0]-A[0]),len=hypot(B[0]-A[0],B[1]-A[1])
   const nx=(B[1]-A[1])/len,ny=-(B[0]-A[0])/len
-  for(let k=0;k<4;k++){
-   const d0=.02+k*.34,cx=A[0]+(B[0]-A[0])*.5+nx*(d0+.17),cy=A[1]+(B[1]-A[1])*.5+ny*(d0+.17),top=-.15*(k+1)
-   box(cx,cy,top-.11,len,.34,.22,0xe6e2d8,ang)
-   box(cx,cy,top+.006,len,.07,.022,0xc6c1b5,ang)
+  const segs=27,segL=len/segs,gap=.008
+  for(let k=0;k<5;k++){
+   const top=-.15*(k+1),d0=.02+k*.34
+   for(let s=0;s<segs;s++){
+    const t=(s+.5)/segs-.5
+    box(A[0]+(B[0]-A[0])*.5+(B[0]-A[0])*t+nx*(d0+.17),A[1]+(B[1]-A[1])*.5+(B[1]-A[1])*t+ny*(d0+.17),(top-1.03)/2,segL-gap,.34,1.03+top,0xf0ede4,ang)
+    if(k===0)box(A[0]+(B[0]-A[0])*.5+(B[0]-A[0])*t+nx*(d0+.155),A[1]+(B[1]-A[1])*.5+(B[1]-A[1])*t+ny*(d0+.155),top+.006,segL-gap,.055,.014,0xd2cec2,ang)
+   }
   }
-  {
-   const mx=(A[0]+B[0])*.5-nx*.16,my=(A[1]+B[1])*.5-ny*.16
-   box(mx,my,.0,len,.32,.11,0xf2efe6,ang)
+  // 顶沿石（广场边，略高出台面），同样按 2.4 m 分格
+  for(let s=0;s<segs;s++){
+   const t=(s+.5)/segs-.5
+   box(A[0]+(B[0]-A[0])*.5+(B[0]-A[0])*t-nx*.15,A[1]+(B[1]-A[1])*.5+(B[1]-A[1])*t-ny*.15,-.475,segL-gap,.35,1.08,0xf5f2ea,ang)
   }
-  for(const [px,py] of [A,B]){
-   const cx=px+nx*.72,cy=py+ny*.72
-   box(cx,cy,-.08,.3,1.86,.86,0xe6e3d8,ang)
-   box(cx,cy,.36,.36,1.9,.06,0xf0ede4,ang)
-  }
- }
- for(let i=0;i<12;i++){
-  let a=[-94+i*.32,-9+.18*sin(i*.63),16.7-.04*i],b=[-94+(i+1)*.32,-9+.18*sin((i+1)*.63),16.7-.04*(i+1)]
-  let p=[a,b,add(b,[0,0,-2.4]),add(a,[0,0,-2.4])]
-  face(p,0xe13223);face(p.reverse(),0xe13223)
- }
- const star=(x,y,z,r)=>{
-  const points=Array.from({length:10},(_,i)=>[x+sin(i*pi/5)*r*(i%2?.39:1),y,z+cos(i*pi/5)*r*(i%2?.39:1)])
-  for(let i=0;i<10;i++){let a=points[i],b=points[(i+1)%10];face([[x,y,z],a,b],0xffdd4f);face([[x,y,z],b,a],0xffdd4f)}
- }
- for(let s of [-1,1]){
- star(-93.4,-8.84+s*.07,16.04,.35)
- for(let i=0;i<4;i++)star(-92.86+.34*sin(i*pi/3),-8.92+s*.16,16.45-i*.32,.106)
  }
 }
 function distanceToLine(x,y,line){

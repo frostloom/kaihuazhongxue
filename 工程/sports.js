@@ -293,6 +293,14 @@ export function sports({group,box,beam,slab,tube,rod,face}) {
       }
       tube(cx,cy,9.162,.067,.049,2.538,steel,8);
       tube(cx,cy,11.637,.139,.075,.095,white,9);
+      // The four mast heads and stays can be seen above the membrane at the 2024 celebration.
+      tube(cx,cy,11.704,.064,.041,.524,steel,10);
+      tube(cx,cy,12.2,.098,.091,.082,white,10);
+      for(const side of [-1,1])for(const end of [-1,1]){
+        const top=[cx,cy,12.149],foot=[cx+side*depth*.5,cy+end*span*.5,9.249];
+        rod(top,foot,.018,steel,5);
+      }
+      if(j>0)rod([cx,cy-span,12.198],[cx,cy,12.198],.018,steel,6);
       for(let side of [-1,1]){
         rail([cx+side*depth*.5,y],[cx+side*depth*.5,y+span],9.213,steel,.062);
         block(cx+side*depth*.5,cy,9.017,.065,span,.215,cream);

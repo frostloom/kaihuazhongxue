@@ -1,4 +1,4 @@
-import {group,face,slab,beam,tube,rod,box,add,mix,tint,pi,sin,cos,abs,max,hypot,atan2,round,unit,sub,cross} from './mesh.js'
+import {group,copy,face,slab,beam,tube,rod,box,add,mix,tint,pi,sin,cos,abs,max,hypot,atan2,round,unit,sub,cross} from './mesh.js'
 import {ground} from './height.js'
 
 // 图书馆一、二层平面及东立面；t 由北向南，r 从崇化广场向馆内增大。
@@ -231,11 +231,41 @@ function cycad(x,y,z,s){
   }
  }
 }
-// 崇文馆南翼 · 报告厅（会议厅）：三面实墙、壁柱高窗与深色四坡屋面；东南侧设门廊和半开双扇门。
-// 室内为舞台（红幕、银幕）、13 排逐排升高的扇形座席及吊顶灯带，可步行进入。
+function chair(warm){
+ // 共享椅架，局部正 Y 指向靠背。两档绒面色将相邻排分开。
+ const g=group('崇文馆 · 报告厅座椅 · '+(warm?'朱红':'枣红'))
+ const velvet=warm?0xa14440:0x97393b,wood=0x875639,frame=0x352e2b
+ box(0,.017,.023,.37,.304,.045,frame)
+ box(0,.027,.197,.109,.15,.343,frame)
+ box(0,0,.338,.427,.34,.051,0x554037)
+ // 弧顶软垫和弯曲的木背板。
+ const back=(x,h,y)=>[x,.208+.102*(h-.40)-.64*x*x+y,h]
+ for(let i=-4;i<4;i++){
+  let x=i*.056,y=x+.056
+  const h=x=>1.18-.083*(x/.224)**4
+  const loop=x=>[back(x,.343,-.042),back(x,.399,-.081),back(x,h(x)-.052,-.076),back(x,h(x),-.042),back(x,h(x),.008),back(x,h(x)-.034,.039),back(x,.37,.039)]
+  const a=loop(x),b=loop(y)
+  if(i===-4)face(a,wood)
+  if(i===3)face(b.slice().reverse(),wood)
+  for(let j=0;j<a.length;j++){
+   const k=(j+1)%a.length
+   face([a[j],b[j],b[k],a[k]],j===5?wood:j===6?frame:tint(velvet,.96+.126*sin(i*.5+j)))
+  }
+ }
+ box(0,-.032,.401,.435,.397,.115,velvet)
+ rod([-.215,-.228,.4],[.215,-.228,.4],.057,velvet,10)
+ for(const s of [-1,1]){
+  box(.244*s,.026,.494,.028,.303,.28,frame)
+  box(.244*s,-.004,.655,.06,.423,.053,wood)
+  box(.244*s,.03,.693,.06,.347,.028,velvet)
+ }
+ return g
+}
+// 崇文馆南翼 · 报告厅。三层、高 14.61 m，西南折角处的次入口来自总图。
+// 保留项目现有后场舞台与 13 排观众席，座席及饰面按照片和空间估算。
 function hall(o){
- const pts=o.pts,ht=o.elev+o.h
- const rs=pts.map(([x,y])=>{const dx=x-P(0,0)[0],dy=y-P(0,0)[1];return [atan2(-dy,-dx),hypot(dx,dy)]})
+ const pts=o.pts,ht=o.elev+o.h,cc=P(0,0)
+ const rs=pts.map(([x,y])=>{const dx=x-cc[0],dy=y-cc[1];return [atan2(-dy,-dx),hypot(dx,dy)]})
  const seg=(a,b)=>{
   const dx=b[0]-a[0],dy=b[1]-a[1],L=hypot(dx,dy),A=atan2(dy,dx),X=dx/L,Y=dy/L
   const T=(u,d=0,z)=>[a[0]+u*X+d*Y,a[1]+u*Y-d*X,...(z===undefined?[]:[z])]
@@ -243,8 +273,10 @@ function hall(o){
   const Q=(u,d,z,w,h,c)=>face([T(u-w/2,d,z-h/2),T(u+w/2,d,z-h/2),T(u+w/2,d,z+h/2),T(u-w/2,d,z+h/2)],c)
   return {L,A,X,Y,T,B,Q}
  }
- const wall=0xe0dbce,plinth=0xb3ad9f,trim=0xece9dd,glass0=0x35474f,doorU=17.6,dw=1.7,dh=3.5,doorEdge=17
+ const wall=0xe0dbce,plinth=0xb3ad9f,trim=0xece9dd,glass0=0x35474f,stone=0xd6d3c9
+ const doorEdge=8,doorU=6.5,dw=1.6,dh=3.35
  group('崇文馆 · 报告厅')
+ // 外墙
  for(let i=0;i<pts.length;i++){
   const a=pts[i],b=pts[(i+1)%pts.length],ra=rs[i],rb=rs[(i+1)%pts.length]
   if(ra[1]<49.5&&rb[1]<49.5)continue
@@ -255,53 +287,83 @@ function hall(o){
    B((d1+L)/2,-.2,(ht-2)/2,L-d1,.4,ht+2,wall)
    B(doorU,-.2,(dh+ht)/2,d1-d0,.4,ht-dh,wall)
   }else B(L/2,-.2,(ht-2)/2,L,.4,ht+2,wall)
-  B(L/2,.035,-.15,L+.04,.15,2.7,plinth)
+  // 门洞内不得有通长墙裙，入口两侧落地玻璃的窗台另做。
+  if(!isDoor)B(L/2,.035,-.15,L+.04,.15,2.7,plinth)
   B(L/2,.08,ht+.17,L+.26,.66,.34,trim)
   B(L/2,.04,ht-.36,L+.08,.12,.2,tint(wall,.86))
   const bays=max(1,round(L/5.4))
   for(let j=0;j<=bays;j++){
    const u=L*j/bays
-   if(isDoor&&abs(u-doorU)<2.5)continue
+   if(isDoor&&abs(u-doorU)<2.6)continue
    B(u,.14,(ht+1.15)/2,.62,.32,ht-1.15,0xe9e5d8)
   }
-  if(L>=2.6)for(let j=0;j<bays;j++){
-   const u=(j+.5)*L/bays,w=Math.min(2.5,L/bays-1.7)
-   if(w<.8)continue
-   if(!(isDoor&&abs(u-doorU)<2.9)){
-    Q(u,.026,6.35,w,4.3,glass0)
-    Q(u,.034,8.05,w,.95,tint(glass0,1.42))
-    Q(u,.045,6.35,.07,4.3,0x9aa5a2);Q(u,.045,7.55,w,.075,0x9aa5a2)
-    B(u,.08,4.13,w+.28,.2,.12,0xd9d4c6)
+  // 同校讲座可见浅木色竖槽墙板。内衬落在外墙的内侧并绕开次入口。
+  if(!isDoor){
+   const count=Math.ceil(L/.6),w=L/count
+   for(let j=0;j<count;j++){
+    const u=(j+.5)*w
+    B(u,-.45,6.23,w-.009,.13,12.47,tint(0xc99e73,.96+.073*sin(13*j+3*i)))
+    for(let k=-3;k<=3;k++)B(u+k*w/7,-.517,6.24,.011,.007,12.38,0x835b40)
    }
-   Q(u,.026,11.35,w,2.35,tint(glass0,1.06))
-   Q(u,.045,11.35,.07,2.35,0x9aa5a2)
+   for(let z of [1.12,4.8,7.72,10.57])B(L/2,-.52,z,L,.037,.064,0x73543c)
   }
-  if(!isDoor)continue
-  // 入口：门套、向两侧开启的玻璃门扇、雨篷与两根圆柱
-  for(const s of [-1,1])B(doorU+s*(dw+.04),.02,dh/2,.3,.56,dh+.1,trim)
-  B(doorU,.02,dh+.04,2*dw+.4,.56,.3,trim)
-  const n=[Y,-X]
-  for(const s of [-1,1]){
-   const a1=s<0?cos(1.25):-cos(1.25),b1=sin(1.25)
-   const dx=a1*X+b1*n[0],dy=a1*Y+b1*n[1],hx=doorU+s*dw
-   box(a[0]+hx*X+dx*.82,a[1]+hx*Y+dy*.82,1.72,1.6,.07,3.3,0x2b3940,atan2(dy,dx))
-   box(a[0]+hx*X+dx*.82,a[1]+hx*Y+dy*.82,1.72,1.6,.1,.12,0x8f9a98,atan2(dy,dx))
+  if(isDoor){
+   // 门厅玻璃、门套与向两侧开启的玻璃门扇
+   for(const [u0,u1] of [[.15,doorU-dw-.25],[doorU+dw+.25,L-.15]]){
+    const w=u1-u0,uc=(u0+u1)/2,m=round(w/1.3)
+    B(uc,.05,1.78,w,.16,3.2,0x2c3d46)
+    for(let k=0;k<=m;k++)B(u0+w*k/m,.09,1.78,.08,.1,3.2,0x9aa5a2)
+    B(uc,.09,3.42,w,.12,.1,trim)
+    B(uc,.09,.12,w,.14,.24,plinth)
+   }
+   for(const s of [-1,1])B(doorU+s*(dw+.05),.02,dh/2,.26,.56,dh+.1,trim)
+   B(doorU,.02,dh+.05,2*dw+.36,.56,.28,trim)
+   const n=[Y,-X]
+   for(const s of [-1,1]){
+    const a1=s<0?cos(1.3):-cos(1.3),b1=sin(1.3)
+    const dx=a1*X+b1*n[0],dy=a1*Y+b1*n[1],hx=doorU+s*dw
+    const lx=a[0]+hx*X+dx*.78,ly=a[1]+hx*Y+dy*.78,la=atan2(dy,dx)
+    box(lx,ly,1.66,1.5,.06,3.1,0x2b3940,la)
+    for(const side of [-1,1]){
+     box(lx+side*dx*.738,ly+side*dy*.738,1.65,.059,.087,3.19,metal,la)
+     box(lx,ly,1.65+side*1.56,1.53,.09,.091,metal,la)
+     const gx=lx+dx*.58-side*dy*.1,gy=ly+dy*.58+side*dx*.1
+     tube(gx,gy,.79,.017,.017,.77,metal,8)
+     for(const z of [.85,1.49])rod([gx,gy,z],[gx+side*dy*.1,gy-side*dx*.1,z],.013,metal,6)
+    }
+    box(lx,ly,1.67,1.5,.069,.058,0x8f9a98,la)
+   }
+   B(doorU,-.16,-.075,dw*2,.85,.19,stone)
+   // 顺折角墙的入口宽台阶（总图次入口）
+   for(let k=0;k<2;k++){
+    const top=.02-.12*(k+1)
+    B(doorU,.03+(k+.5)*.4,top-.22,11.2,.4,.44,stone)
+   }
+   for(const s of [-1,1])B(doorU+s*5.72,.6,-.04,.3,1.5,.52,0xdedbd1)
+   continue
   }
-  B(doorU,1.45,4.1,5.6,3.0,.3,trim)
-  B(doorU,1.45,3.93,5.4,2.8,.06,0xf4f1e7)
-  for(const s of [-1,1]){
-   const [px,py]=T(doorU+s*2.5,2.72)
-   tube(px,py,0,.16,.16,3.95,trim,14)
-   tube(px,py,-.05,.24,.24,.5,plinth,14)
+  if(L>=2.6)for(let j=0;j<bays;j++){
+   const u=(j+.5)*L/bays,w=Math.min(2.3,L/bays-1.8)
+   if(w<.7)continue
+   Q(u,.026,6.4,w,4.2,glass0)
+   Q(u,.034,8.05,w,.9,tint(glass0,1.42))
+   Q(u,.045,6.4,.07,4.2,0x9aa5a2);Q(u,.045,7.55,w,.075,0x9aa5a2)
+   B(u,.08,4.16,w+.28,.2,.12,0xd9d4c6)
+   Q(u,.026,11.35,w,2.3,tint(glass0,1.06))
+   Q(u,.045,11.35,.07,2.3,0x9aa5a2)
   }
-  B(doorU,.9,.03,5.4,1.9,.17,0xcfc9ba)
-  B(doorU,.9,.115,5.6,2.1,.03,0xdcd7c9)
-  B(doorU,6.0,-.02,2.6,8.2,.13,0xcfc9bb)
-  B(doorU,10.3,-.06,3.0,1.2,.13,0xd0cabd)
  }
- // 深色四坡屋面：外圈檐口升至屋脊，内弧贴崇文馆立面顶。
+ // 深色四坡屋面：檐口外挑 0.55 m，内弧贴崇文馆立面顶；檐口白色封边。
  {
   const rg1=pt(.705,57,ht+3.1),rg2=pt(.735,91,ht+3.0),roofC=0x474d50
+  const out=pts.map((p1,i)=>{
+   const p0=pts[(i+pts.length-1)%pts.length],p2=pts[(i+1)%pts.length]
+   const e1=[p1[0]-p0[0],p1[1]-p0[1]],e2=[p2[0]-p1[0],p2[1]-p1[1]],l1=hypot(...e1),l2=hypot(...e2)
+   const n1=[e1[1]/l1,-e1[0]/l1],n2=[e2[1]/l2,-e2[0]/l2]
+   let m=[n1[0]+n2[0],n1[1]+n2[1]];const ml=hypot(...m);m=[m[0]/ml,m[1]/ml]
+   const k=rs[i][1]<50?0:.55/max(.35,m[0]*n1[0]+m[1]*n1[1])
+   return [p1[0]+m[0]*k,p1[1]+m[1]*k,rs[i][1]<50?15.5:ht+.02]
+  })
   const near=p=>hypot(p[0]-rg1[0],p[1]-rg1[1])<hypot(p[0]-rg2[0],p[1]-rg2[1])?rg1:rg2
   const tri=(p,q,r,i)=>{
    const n=unit(cross(sub(q,p),sub(r,p))),c=tint(roofC,.93+.09*sin(i*37+p[0]*.7))
@@ -310,43 +372,129 @@ function hall(o){
   for(let i=0;i<pts.length;i++){
    const j=(i+1)%pts.length
    if(rs[i][1]<50&&rs[j][1]<50)continue
-   const a=[pts[i][0],pts[i][1],rs[i][1]<50?15.5:ht],b=[pts[j][0],pts[j][1],rs[j][1]<50?15.5:ht]
-   const ra=near(a),rb=near(b)
+   const a=out[i],b=out[j],ra=near(a),rb=near(b)
    if(ra===rb)tri(a,b,ra,i)
    else{tri(a,b,rb,i);tri(a,rb,ra,i)}
+   const p=[out[i][0],out[i][1],ht-.3],q=[out[j][0],out[j][1],ht-.3]
+   const fa=[p,q,[q[0],q[1],out[j][2]],[p[0],p[1],out[i][2]]]
+   face(fa,0xdcd8cc);face(fa.slice().reverse(),0xdcd8cc)
   }
   rod(rg1.map((v,k)=>k<2?v:v+.18),rg2.map((v,k)=>k<2?v:v+.18),.21,0x3b4144,6)
  }
- // 室内：地面与吊顶随外墙轮廓内缩，东南侧斜墙（门所在墙面）同样收口。
- const inset=(dr,outer)=>pts.map((p,i)=>{const [t,r]=rs[i];return P(t,r<50?r:max(r+dr,outer??-1e9))})
+ // 室内
+ const inset=dr=>pts.map((p,i)=>{const [t,r]=rs[i];return P(t,r<50?r:r+dr)})
  group('崇文馆 · 报告厅室内')
- slab(inset(-.45),-.5,.02,0x6b5a4b,0x93806b)
+ slab(inset(-.3),-.5,.02,0x6b5a4b,0x93806b)
  slab(inset(-.3),12.5,12.8,0x2b3134,0x24292c)
- // 舞台与红幕、银幕
- band(.53,.94,49.6,58.4,-.1,1.15,0x5a4a3e,0x8c6c50)
- band(.53,.94,49.8,49.96,1.15,9.4,0x7e2026,0x6d1b21)
- band(.53,.94,49.96,50.3,8.9,10.2,0x8a2429)
- band(.63,.84,50.14,50.24,4.1,8.8,0x2c3133)
- band(.645,.825,50.24,50.31,4.25,8.65,0xe8e6de,0xecebe4)
- // 13 排扇形升起座席
- const r0=60.4,pitch=1.42,rise=.27,rows=13,aisle=.735
- for(let k=0;k<rows;k++){
-  const ra=r0+k*pitch,rb=ra+pitch,z=(k+1)*rise
-  band(.472,.992,ra,rb,z-.3,z,0x6d5c4c,tint(0x8b7762,1+.02*k))
-  const rr=ra+.58,dt=.55/rr
-  for(let t=.492;t<.986;t+=dt){
-   if(abs(t-aisle)<.05)continue
-   const [x,y]=P(t,rr),ang=t-pi/2,[bx,by]=P(t,rr+.2)
-   box(x,y,z+.03,.4,.5,.06,0x4a3a34,ang)
-   box(x,y,z+.24,.44,.46,.12,0x8a3a37,ang)
-   box(bx,by,z+.55,.44,.09,.78,0x933f3b,ang)
-  }
-  const [ax,ay]=P(aisle,ra+.18)
-  box(ax,ay,z+.016,.07,.34,.024,0xf3e2a8,aisle-pi/2)
+ // 舞台（后场深区）与台口
+ const aisle=.595
+ // 台面和登台踏步、漫游高度采用同一圆心，避免台口直弦掩住最上一级。
+ band(.47,.72,80.6,91,-.1,1.15,0x614334,0xaa7951,42)
+ band(.47,.72,80.56,80.61,1.087,1.15,0xcc9866,0xc18c61,42)
+ for(let i=1;i<36;i++){
+  const r=80.6+i*.26
+  band(.47,.72,r,r+.011,1.15,1.153,0x8d6446,0x815738,42)
  }
- slab(pts.map((p,i)=>{const [t,r]=rs[i];return P(t,r<50?r0+rows*pitch:max(r-.45,r0+rows*pitch))}),3.2,rows*rise,0x5d4f42,0x8a7762)
- // 吊顶灯带
- for(const rl of [62,69,76])band(.50,.97,rl-.22,rl+.22,12.44,12.5,0xf1ead6)
+ band(.47,.72,80.6,81.6,9.6,12.5,0xc4986a,0xcfcabd)
+ for(let i=0;i<118;i++){
+  const t=.47+.25*(i+.5)/118
+  box(...pt(t,80.551,11.13),.162,.10,2.74,tint(0xc69969,.91+.084*sin(i*11)),t-pi/2)
+ }
+ band(.47,.72,80.034,80.58,9.75,9.88,0x482f24)
+ band(.475,.715,80.12,80.55,8.86,9.8,0x8a2429)
+ for(const t of [.47,.72]){
+  const [px,py]=P(t,80.85)
+  box(px,py,6.25,.56,1.55,12.5,0xe3dfd2,t-pi/2)
+  box(px,py,6.25,.7,1.6,.3,0xd3cdb9,t-pi/2)
+ }
+ // 连续褶皱的檐幕和侧幕，银幕为内凹框内的单独一块平面。
+ group('崇文馆 · 报告厅舞台')
+ function cloth(a,b,r,base,top,n,depth){
+  function panel(i,z){
+   const t=a+(b-a)*i/(n*8)
+   return pt(t,r+depth*sin(i*pi/4)+.035*cos(i*.1)*(z-base)/(top-base),z)
+  }
+  for(let i=0;i<n*8;i++){
+   const c=j=>tint(0xa72831,.775+.205*sin(j*pi/4)+.082*cos(j*pi/4))
+   const p=[panel(i,base),panel(i+1,base),panel(i+1,top),panel(i,top)]
+   face(p.reverse(),[c(i),c(i+1),tint(c(i+1),.74),tint(c(i),.74)])
+  }
+ }
+ cloth(.476,.714,90.63,1.15,11.31,55,.098)
+ cloth(.477,.713,80.02,8.84,9.82,52,.088)
+ for(let t of [.477,.691]){
+  cloth(t,t+.022,81.51,1.15,9.51,6,.149)
+  cloth(t,t+.022,85.09,1.15,9.51,6,.149)
+ }
+ const at=(u,r,z)=>add(pt(aisle,r,z),[u*sin(aisle),-u*cos(aisle),0])
+ box(...at(0,89.67,5.76),14.61,.21,5.78,0x282327,aisle-pi/2)
+ group('崇文馆 · 报告厅银幕','hallScreen')
+ box(...at(0,89.548,5.76),14.1,.045,5.34,0xf4f1e7,aisle-pi/2)
+ group('崇文馆 · 报告厅舞台')
+ // 台口吊装音箱。
+ for(const side of [-1,1]){
+  const t=aisle+side*.134
+  for(let k=0;k<5;k++){
+   const z=8.8-.345*k,r=79.86+.022*k*k
+   box(...pt(t,r,z),.855,.57,.334,0x252325,t-pi/2)
+   box(...pt(t,r-.291,z),.79,.025,.285,0x39363b,t-pi/2)
+  }
+  for(const du of [-.004,.004])rod(pt(t+du,79.87,8.94),pt(t+du,79.87,12.52),.015,0x34303b)
+ }
+ // 舞台踏步（中间过道正对台口）
+ for(let k=0;k<3;k++){
+  const top=1.15-.2825*(k+1),[px,py]=P(aisle,80.6-(k+.5)*.36)
+  box(px,py,(top+.02)/2,1.7,.36,top-.02,0xbfa98c,aisle-pi/2)
+ }
+ const seats=[chair(false),chair(true)]
+ group('崇文馆 · 报告厅观众区')
+ // 13 排扇形升起座席：靠舞台为第一排，逐排向崇文馆方向升高
+ const rFront=78.9,pitch=1.42,rise=.27,rows=13
+ for(let k=0;k<rows;k++){
+  const rb=rFront-k*pitch,ra=rb-pitch,z=(k+1)*rise
+  band(.455,1.0,ra,rb,z-.3,z,0x6d5c4c,tint(0x8b7762,1+.018*k))
+  // 中央和侧边过道按米控制宽度。侧翼也留出一条纵向通道。
+  const rr=rb-.63,dt=.57/rr
+  for(let t=.48;t<.993;t+=dt){
+   if(abs(t-aisle)*rr<1.48||abs(t-.796)*rr<1.17)continue
+   // 两翼略朝向台口，偏转后仍留足扶手间距。
+   const turn=.24*Math.tanh(8*(aisle-t))
+   copy(seats[k%2],...pt(t,rr,z),1,t-pi/2+turn)
+  }
+  for(const a of [aisle,.796]){
+   band(a-.87/rr,a+.87/rr,ra,rb,z+.002,z+.008,0x71423e,0x833f3c)
+   band(a-.87/rr,a+.87/rr,rb-.056,rb,z+.008,z+.014,0xb88156)
+  }
+ }
+ // 末排之后的后区走道
+ band(.455,1.0,49.2,rFront-rows*pitch,3.2,rows*rise,0x5d4f42,0x8a7762)
+ band(.437,1.006,48.7,49.23,3.18,12.52,0x694e3e)
+ for(let j=0;j<63;j++){
+  const t=.437+.569*(j+.5)/63
+  box(...pt(t,49.26,7.989),.429,.09,8.98,tint(0xc69c74,.94+.07*cos(7*j)),t-pi/2)
+ }
+ for(let z of [4.74,7.72,10.57])band(.436,1.006,49.28,49.34,z,z+.063,0x73543c)
+ // 带暗槽的弧形天花和筒灯，向观众一侧收口。
+ group('崇文馆 · 报告厅吊顶')
+ for(let r of [54,60,66,72,78]){
+  band(.465,.998,r-2.47,r+2.72,12.24,12.51,0x847d74,0xaba59c)
+  band(.465,.998,r-2.42,r+2.67,12.197,12.25,0xede5d9)
+  for(let t=.481;t<.99;t+=.041)tube(...P(t,r),12.132,.215,.215,.07,0x39342f,12)
+ }
+ for(const r of [83,87]){
+  band(.474,.714,r-.39,r+.39,12.18,12.51,0x423c37)
+  for(let t=.50;t<.704;t+=.031)tube(...P(t,r),11.86,.219,.186,.323,0x2b2a26)
+ }
+ group('崇文馆 · 报告厅灯具','hallLight')
+ for(let r of [54,60,66,72,78]){
+  band(.466,.997,r-2.82,r-2.59,12.25,12.5,0xffe4be)
+  for(let t=.481;t<.99;t+=.041)tube(...P(t,r),12.126,.16,.16,.011,0xfff0d7,12)
+ }
+ for(let r of [83,87])for(let t=.50;t<.704;t+=.031)tube(...P(t,r),11.85,.181,.181,.015,0xffe0af)
+ for(let k=0;k<rows;k++)for(let a of [aisle,.796])for(let s of [-1,1]){
+  let rb=rFront-k*pitch
+  box(...pt(a+s*.72/rb,rb+.008,(k+1)*rise-.082),.154,.022,.036,0xffce8a,a-pi/2)
+ }
 }
 
 export function library(frame,word,hallPlan){

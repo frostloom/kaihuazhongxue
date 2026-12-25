@@ -4,6 +4,9 @@ import json
 import struct
 from collections import defaultdict
 import bpy
+import sys
+sys.path.insert(0,str(Path(__file__).parent))
+import studio
 import numpy as np
 from mathutils import Vector
 
@@ -79,6 +82,7 @@ def material(role, name):
              'mountain':'山体','river':'溪水','granite':'芝麻灰','bronze':'铜字','statue':'石雕',
              'gold':'金字','wood':'枝干','ginkgo':'银杏','camphor':'香樟','green':'常绿叶',
              'pine':'松叶','maple':'枫叶','bloom':'花木','goldleaf':'金黄树冠'}
+    names.update({'window':'蓝灰色玻璃','terrazzo':'走廊水磨石','pool':'泳池水面','track':'塑胶跑道','turf':'人造草坪','hallLight':'报告厅灯具','hallScreen':'舞台投影幕','classLight':'教室灯具','insidePane':'教室日光窗','desks':'桌椅木饰面'})
     label = names.get(role, '山林' if role.startswith('forest') else '矮灌木')
     m = materials[role] = bpy.data.materials.new(label)
     m.use_nodes = True
@@ -101,19 +105,7 @@ def material(role, name):
         nt.links.new(bs.outputs[0],mix.inputs[1])
         nt.links.new(translucent.outputs[0],mix.inputs[2])
         nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
-    if role in ('statue', 'granite', 'paving'):
-        tex = nt.nodes.new('ShaderNodeTexCoord')
-        tex.location = (-1000,-160)
-        noise = nt.nodes.new('ShaderNodeTexNoise')
-        noise.location = (-780,-160)
-        noise.inputs['Scale'].default_value = 146 if role == 'statue' else 76
-        bump = nt.nodes.new('ShaderNodeBump')
-        bump.location = (-360,-160)
-        bump.inputs['Distance'].default_value = .0018
-        bump.inputs['Strength'].default_value = .35
-        nt.links.new(tex.outputs['Object'], noise.inputs['Vector'])
-        nt.links.new(noise.outputs['Fac'], bump.inputs['Height'])
-        nt.links.new(bump.outputs['Normal'], bs.inputs['Normal'])
+    studio.shader(nt,bs,col,role)
     return m
 
 def leaf_sprays(co, colors, fan):
@@ -181,6 +173,7 @@ def geometry(name, prim, role):
     color.data.foreach_set('color', colors.ravel())
     m.color_attributes.active_color = color
     m.materials.append(material(role,name))
+    studio.facade_materials(m,co,normal,colors,index,material,role,name)
     return m
 
 def scatter(prototype, points, yaw, scales, label):
@@ -242,28 +235,13 @@ for idx, spec in enumerate(doc['meshes']):
             o = link(bpy.data.objects.new(item['name'],m),label)
             o.location, o.rotation_euler, o.scale = pos[j],yaw[j],scales[j]
 
-world = scene.world = bpy.data.worlds.new('江南晴空')
-world.use_nodes = True
-nt = world.node_tree
-bg = nt.nodes.get('Background')
-sky = nt.nodes.new('ShaderNodeTexSky')
-sky.location = (-370,290)
-sky.sun_elevation = .80
-sky.sun_rotation = .84
-sky.sun_disc = False
-bg.inputs['Strength'].default_value = .26
-nt.links.new(sky.outputs[0],bg.inputs['Color'])
-studio = '00 · 相机和日照'
-sun = link(bpy.data.objects.new('东南日照',bpy.data.lights.new('上午阳光','SUN')),studio)
-sun.data.energy = 3.8
-sun.data.angle = .083
-sun.location = (110,-135,170)
-sun.rotation_euler = (-sun.location).to_track_quat('-Z','Y').to_euler()
+sun=studio.sky_light(scene,link)
+studio.interior(link)
 
 def P(s,r,z):
     return (80.204-.49870129*s+.86677392*r,-178.267+.86677392*s+.49870129*r,z)
 def camera(name, eye, at, lens):
-    c = link(bpy.data.objects.new(name,bpy.data.cameras.new(name)),studio)
+    c = link(bpy.data.objects.new(name,bpy.data.cameras.new(name)),'00 · 相机和日照')
     c.location = eye
     c.rotation_euler = (Vector(at)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
     c.data.clip_start = .06
@@ -272,12 +250,7 @@ def camera(name, eye, at, lens):
     c.data.display_size = .75
     return c
 
-scene.camera = camera('01 · 南门',P(-46.8,6.4,3.9),P(0,6.7,12.52),27)
-camera('02 · 集成楼南副梯',P(35.68,-4.68,2.45),P(50.5,-8.24,4.64),26)
-camera('03 · 孔子像',P(5.17,11.21,1.39),P(12.55,6.96,2.18),32)
-camera('04 · 银杏大道',P(14,8.7,1.76),P(92,9,6.4),32)
-camera('05 · 崇文馆',(-100,-5,2.1),(-121.75,-5.1,6.8),23)
-camera('06 · 校园全景',(314,-534,396),(5,0,0),31)
+studio.presets(scene,camera,P,materials,sun)
 bpy.context.view_layer.update()
 for o in templates:
     o.hide_set(True)
@@ -291,7 +264,7 @@ for screen in bpy.data.screens:
             view.region_3d.view_perspective = 'CAMERA'
             view.region_3d.view_camera_zoom = 7
             view.region_3d.view_distance = 42
-            view.region_3d.view_location = P(0,6.7,11)
+            view.region_3d.view_location = P(45,2.95,4)
             view.shading.type = 'SOLID'
             view.shading.color_type = 'VERTEX'
             view.shading.show_cavity = True

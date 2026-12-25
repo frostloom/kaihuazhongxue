@@ -20,6 +20,27 @@ export const panorama=load(panoramaSrc),texturesReady=Promise.all(reads)
 panorama.colorSpace=T.SRGBColorSpace
 // Coordinates are in metres, including the compass bearing of the school avenue.
 const surface={
+ track:`
+ vec2 q=wp.xz;
+ float speckle=texture2D(wall,q*1.84).g-.52;
+ diffuseColor.rgb*=clamp(.96+speckle*1.36+.23*(grain-.5),.58,1.32);
+ `,
+ turf:`
+ float blade=texture2D(lawn,wp.xz*1.23).g;
+ float strip=texture2D(aerial,wp.xz*.017).g;
+ diffuseColor.rgb*=clamp(.93+(blade-.51)*1.44+.65*(strip-.37)+.157*(grain-.5),.57,1.41);
+ `,
+ pool:`
+ vec3 eye=normalize(cameraPosition-wp);
+ vec2 flow=texture2D(wall,wp.xz*vec2(.12,.68)).rg-.525;
+ vec3 viewRay=reflect(-eye,normalize(vec3(flow.x,1.,flow.y)));
+ vec3 reflected=texture2D(skyTex,vec2(.5+atan(viewRay.z,viewRay.x)*.15915,.5+asin(clamp(viewRay.y,-1.,1.))*.318)).rgb;
+ diffuseColor.rgb=mix(diffuseColor.rgb*(1.+flow.g*.77),reflected,.14+.49*pow(1.-max(eye.y,0.),3.));
+ `,
+ desks:`
+ vec2 timber=vec2(wp.x*1.12+wp.y*.79,wp.z*.41);
+ diffuseColor.rgb*=.74+.73*texture2D(bark,timber).g;
+ `,
  statue:`
  vec2 planar=vec2(dot(wp.xz,vec2(.867,-.499)),wp.y);
  float stone=texture2D(wall,planar*2.1).g;
@@ -109,7 +130,16 @@ const surface={
  float base=smoothstep(.05,2.,wp.y);
  float patina=mix(.70,1.,base)*clamp(.33+1.26*mineral.g+(water-.531)*.62,.6,1.37);
  diffuseColor.rgb*=patina;
- if(top>.1&&wp.y>3.){
+ bool flecked=top>.82&&vColor.r>.45&&vColor.r<.58&&vColor.g>.25&&vColor.g<.36&&vColor.b>.2&&vColor.b<.33;
+ if(flecked){
+  float rock=texture2D(wall,plane*1.56).g;
+  float chips=texture2D(lawn,plane*2.1).g;
+  float flecks=smoothstep(.59,.72,chips)-smoothstep(.22,.36,1.-chips)*.34;
+  vec3 ray=reflect(normalize(wp-cameraPosition),vec3(0,1,0));
+  float glint=pow(1.-abs(ray.y),2.);
+  diffuseColor.rgb*=clamp(1.+(rock-.52)*.88+flecks*.46+.099*(grain-.5),.51,1.67);
+  diffuseColor.rgb+=vec3(.32,.30,.29)*glint;
+ }else if(top>.1&&wp.y>3.){
   vec2 q=plane/2.7;
   vec2 lines=abs(fract(q+.5)-.5)/max(fwidth(q),vec2(.001));
   float line=1.-min(1.,min(lines.x,lines.y));
@@ -135,6 +165,9 @@ const surface={
 export function surfaceMaterial(key,ambientMap,frost){
  const m=new T.MeshLambertMaterial({vertexColors:true})
  m.name=key
+ if(key==='hallLight'||key==='classLight')m.emissive.setHex(0xffedc9)
+ if(key==='insidePane'){m.side=T.DoubleSide;m.emissive.setHex(0x8196a4)}
+ if(key==='hallScreen')m.emissive.setHex(0x757069)
  const kind=key.startsWith('forest')?'forest':key.startsWith('hedge')?'hedge':key==='context'?'solid':key
  if(!(kind in surface))return m
  m.onBeforeCompile=s=>{

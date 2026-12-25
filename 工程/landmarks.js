@@ -113,6 +113,22 @@ export function landmarks(word){
   put(15.16,z0+1.80,.16,.16,.12,0xb6392e)
   for(const rr of [14.95,15.37])put(rr,z0+.09,.12,.42,.18,0x3a4042)
  }
+ group('南门 · 树池坐凳')
+ const cx=81.15,cy=-228.023,dir=.433
+ const bench=(u,v,z,w,d,h,c)=>box(cx+cos(dir)*u-sin(dir)*v,cy+sin(dir)*u+cos(dir)*v,z,w,d,h,c,dir)
+ // Stone frame, timber slats and corner returns at 1150F.
+ bench(0,0,-1.16,3.93,3.93,.73,0x928e85)
+ bench(0,0,-.781,3.76,3.76,.054,0x584835)
+ for(const side of [-1,1]){
+  bench(side*2.09,0,-.962,.51,4.69,.898,0xb9b3a6)
+  bench(0,side*2.09,-.962,3.78,.51,.898,0xb9b3a6)
+  bench(side*2.09,0,-.492,.545,4.72,.075,0xd5cfc5)
+  bench(0,side*2.09,-.492,3.78,.545,.075,0xd5cfc5)
+ }
+ for(let i=-14;i<=14;i++){
+  bench(i*.113,2.092,-.425,.098,.561,.072,0x906243)
+  bench(2.092,i*.113,-.425,.561,.098,.072,0x906243)
+ }
  group('南门 · 灯杆与石凳')
  for(let [x,y] of [[89.59,-230.81]]){
   tube(x,y,-1.34,.19,.075,9.76,0x54595a)

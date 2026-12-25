@@ -7,7 +7,8 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(channel='msedge',headless=True,args=[] if 'normal' in sys.argv else ['--enable-unsafe-swiftshader'])
  page=b.new_page(viewport={'width':1440,'height':900},device_scale_factor=1)
  page.on('console',lambda m:log(m.type,m.text[:500]) if m.type in ('error','warning') else None)
- page.on('pageerror',lambda e:log('error',e))
+ errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)))
  page.context.set_offline(True)
  file=root.parent/'开化中学.html' if 'standalone' in sys.argv else root/'开化中学·四季.html'
  page.goto(file.as_uri(),wait_until='load',timeout=90000)
@@ -19,7 +20,7 @@ with sync_playwright() as pw:
   page.wait_for_timeout(420)
   sync()
   page.screenshot(path=str(root/('考据/过程截图' if name.startswith('test') else '预览')/(name+'.png')),timeout=60000)
-  log('capture',name)
+  log('capture',name,page.evaluate('()=>window.__pos?.()'))
  def go(i):
   page.locator('#menu').click(timeout=30000)
   page.locator('#places button').nth(i).click(timeout=30000)
@@ -48,3 +49,4 @@ with sync_playwright() as pw:
    page.mouse.move(730,443);page.mouse.down();page.mouse.move(865,455,steps=3);page.mouse.up()
   else:shot(arg)
  b.close()
+ if errors:raise RuntimeError('\n'.join(errors))
