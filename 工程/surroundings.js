@@ -290,6 +290,7 @@ function gardens(){
   const all=[]
   function plant(x,y){
    if(all.length>=limit)return
+   if(base<0&&hypot(x-117.3005,y+229.353)<24.6)x=142.18
    const q=[x,y]
    if(edgeDistance(q,plot)>-2.22)return
    if(base>0&&((x>141&&x<220&&y>96&&y<165)||(x>260&&x<292&&y>231&&y<251)||(x<186&&x>146&&y>164&&y<256)))return

@@ -6,13 +6,13 @@ from collections import defaultdict
 import bpy
 import sys
 sys.path.insert(0,str(Path(__file__).parent))
-import studio
+import studio,web_export,court_blender,rain,journey,ground_cover
 import numpy as np
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / '开化中学·校园.blend'
-raw = (ROOT / '开化中学.glb').read_bytes()
+raw = (ROOT / '考据/过程截图/校园底稿.glb').read_bytes()
 size = struct.unpack_from('<I', raw, 12)[0]
 doc = json.loads(raw[20:20 + size])
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -83,9 +83,11 @@ def material(role, name):
              'gold':'金字','wood':'枝干','ginkgo':'银杏','camphor':'香樟','green':'常绿叶',
              'pine':'松叶','maple':'枫叶','bloom':'花木','goldleaf':'金黄树冠'}
     names.update({'window':'蓝灰色玻璃','terrazzo':'走廊水磨石','pool':'泳池水面','track':'塑胶跑道','turf':'人造草坪','hallLight':'报告厅灯具','hallScreen':'舞台投影幕','classLight':'教室灯具','insidePane':'教室日光窗','desks':'桌椅木饰面'})
+    names.update({'fallen':'银杏落叶','verge':'沿阶草','rainWater':'浅水倒影','wetStone':'雨后石面','hardcourt':'篮球场弹性面层'})
     label = names.get(role, '山林' if role.startswith('forest') else '矮灌木')
     m = materials[role] = bpy.data.materials.new(label)
     m.use_nodes = True
+    m['web_role']=role
     nt = m.node_tree
     bs = nt.nodes.get('Principled BSDF')
     col = nt.nodes.new('ShaderNodeVertexColor')
@@ -94,7 +96,7 @@ def material(role, name):
     nt.links.new(col.outputs['Color'], bs.inputs['Base Color'])
     bs.inputs['Metallic'].default_value = {'bronze':.72, 'gold':.83}.get(role,0)
     bs.inputs['Roughness'].default_value = {'bronze':.37, 'gold':.31,'river':.19,'statue':.57}.get(role,.78)
-    if '叶簇' in name:
+    if '叶簇' in name or role=='verge':
         # Back lighting through the foliage.
         translucent=nt.nodes.new('ShaderNodeBsdfTranslucent')
         translucent.location=(30,-240)
@@ -151,15 +153,67 @@ def leaf_sprays(co, colors, fan):
     shades = np.vstack((stem_color,rgba.reshape(-1,4))).astype('f')
     return points,norms,shades,np.concatenate((idx,leaf_indices)).astype('i')
 
-def geometry(name, prim, role):
+def hedge_sprays(role,colors):
+    # A shared rounded interior with a broken silhouette of individually tilted leaves.
+    rng=np.random.default_rng(378+int(role[-1]))
+    def unit(a):
+        return a/np.maximum(np.linalg.norm(a,axis=1,keepdims=True),1e-7)
+    def surface(a,h):
+        r=np.sqrt(1-h*h)
+        normal=np.column_stack([np.cos(a)*r,np.sin(a)*r,h])
+        irregular=1+.043*np.sin(5*a+3*h)*r+.038*np.cos(8*a-4*h)*r
+        p=normal*np.array([.744,.736,.405])*irregular[:,None]
+        p[:,2]+=.349
+        return p,unit(normal*np.array([1,1,1.55]))
+    sectors=16
+    h=np.sin(np.linspace(-np.pi/2,np.pi/2,8))
+    a=np.tile(np.arange(sectors)*np.pi*2/sectors,len(h))
+    p,n=surface(a,np.repeat(h,sectors))
+    triangles=[]
+    for j in range(len(h)-1):
+        for i in range(sectors):
+            k=j*sectors+i
+            l=j*sectors+(i+1)%sectors
+            if j:triangles.extend((k,l,l+sectors))
+            if j<len(h)-2:triangles.extend((k,l+sectors,k+sectors))
+    base=colors.mean(axis=0)[:3]
+    shade=(.69+.24*n[:,2:3])*rng.uniform(.73,1.1,(len(n),1))
+    count=254
+    a=rng.uniform(0,2*np.pi,count)
+    tip,out=surface(a,rng.uniform(-.68,1,count))
+    tip+=out*rng.uniform(-.012,.049,(count,1))
+    axis=unit(out+np.array([0,0,.48])+rng.normal(0,.48,tip.shape))
+    across=unit(np.cross(axis,rng.normal(size=tip.shape)))*rng.uniform(.018,.039,(count,1))
+    along=axis*rng.uniform(.043,.086,(count,1))
+    blades=np.stack((tip-along,tip-across,tip+along,tip+across),axis=1)
+    normal=unit(np.cross(along,across))
+    normal[normal[:,2]<0]*=-1
+    leaf=(1.14+out[:,2:3]*.22)*rng.uniform(.58,1.49,(count,1))
+    shades=np.vstack((shade,(leaf*np.array([.57,.82,1.17,.99])).reshape(-1,1)))
+    rgba=np.column_stack((base*shades,np.ones(len(shades))))
+    faces=len(p)+(np.arange(count)[:,None]*4+np.array([0,1,2,0,2,3]))
+    return (np.vstack((p,blades.reshape(-1,3))).astype('f'),
+            np.vstack((n,np.repeat(normal,4,axis=0))).astype('f'),
+            rgba.astype('f'),np.concatenate((triangles,faces.ravel())).astype('i'))
+
+def geometry(name, prim, role, lod=False):
     attr = prim['attributes']
     co = xyz(data(attr['POSITION']))
     normal = xyz(data(attr['NORMAL']))
     colors = data(attr['COLOR_0']).astype('f')/65535
     index = data(prim['indices']).astype('i').reshape(-1)
-    if name.startswith('叶簇 · '):
+    proxy=None
+    if role=='pool':
+        co,normal,colors,index=court_blender.pool()
+    if role.startswith('hedge'):
+        co,normal,colors,index=hedge_sprays(role,colors)
+    if not lod and name.startswith('叶簇 · '):
+        proxy=geometry(name,prim,role,True)
         co,normal,colors,index=leaf_sprays(co,colors,role=='ginkgo')
-    m = bpy.data.meshes.new(name)
+    m = bpy.data.meshes.new(name+' · 网页枝梢' if lod else name)
+    m['web_name']=name
+    m['web_role']=role
+    if proxy:m['web_lod']=proxy
     m.vertices.add(len(co))
     m.vertices.foreach_set('co', co.ravel())
     m.loops.add(len(index))
@@ -179,6 +233,7 @@ def geometry(name, prim, role):
 def scatter(prototype, points, yaw, scales, label):
     # 山林和灌木只存可编辑的散布点。同种共享一棵树，避免数万条大纲项目。
     m = bpy.data.meshes.new(prototype.name+' · 分布')
+    m['prototype']=prototype.data
     m.vertices.add(len(points))
     m.vertices.foreach_set('co',points.ravel())
     for k, values in [('转角',yaw),('比例',scales)]:
@@ -227,6 +282,7 @@ for idx, spec in enumerate(doc['meshes']):
     yaw[:,2] = 2*np.arctan2(rot[:,1],rot[:,3])
     if len(instances)>500:
         proto = link(bpy.data.objects.new(name,m),'09 · 山林灌木原型')
+        proto['原型']=True
         proto.hide_render = True
         templates.append(proto)
         scatter(proto,pos,yaw,scales,label)
@@ -235,6 +291,8 @@ for idx, spec in enumerate(doc['meshes']):
             o = link(bpy.data.objects.new(item['name'],m),label)
             o.location, o.rotation_euler, o.scale = pos[j],yaw[j],scales[j]
 
+court_blender.equipment(link,material)
+court_blender.outdoor(link,material)
 sun=studio.sky_light(scene,link)
 studio.interior(link)
 
@@ -250,7 +308,10 @@ def camera(name, eye, at, lens):
     c.data.display_size = .75
     return c
 
+rain.after_rain(link,material,P)
+ground_cover.planting(ROOT,P,material,link,scatter,templates)
 studio.presets(scene,camera,P,materials,sun)
+journey.install(scene,materials,sun)
 bpy.context.view_layer.update()
 for o in templates:
     o.hide_set(True)
@@ -272,3 +333,4 @@ for screen in bpy.data.screens:
             view.overlay.show_overlays = False
 print('Campus',len(scene.objects),'objects',len(scene.collection.children),'collections',flush=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(FILE),compress=True)
+web_export.export(ROOT / '开化中学.glb')

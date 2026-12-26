@@ -1,5 +1,5 @@
 import {box,rod,tube,group,slab,face,add,mix,hypot,atan2,pick,pi,cos,sin,tint} from './mesh.js'
-import {stairs,flights,level,world as P,axis} from './stairPlan.js'
+import {stairs,flights,level,t4,t4End,world as P,axis} from './stairPlan.js'
 import {piers,pots,desks} from './galleryPlan.js'
 import {ShapeUtils,Vector2} from 'three'
 const A=atan2(axis[1],axis[0]),white=0xe8e6de,shade=0xb9b8b0,metal=0x26425b,cap=0x253746
@@ -162,6 +162,13 @@ function facadeText(word){
  }
  panel(141.57,163.87,3.10,3.7);panel(141.57,163.87,19.9,22.8)
  panel(141.57,145.87,3.7,19.9);panel(159.37,163.87,3.7,19.9)
+ // Return behind the end panel and the two piers under its lower beam.
+ for(const u of [159.62,163.59]){
+  B(u,-11.21,1.584,.498,.59,3.23,white)
+  B(u,-11.21,.142,.548,.65,.284,0xa39f93)
+ }
+ B(163.685,-11.36,11.63,.37,.69,16.67,white)
+ B(161.6,-11.39,3.27,4.53,.557,.448,white)
  text(161.5,13.10,'社会主义价值观',.524)
  ;['富强民主文明和谐','自由平等公正法治','爱国敬业诚信友善'].forEach((str,i)=>{
   Array.from(str).forEach((c,j)=>text(160.3+i*1.27,11.75-j*1.1,c,.77))
@@ -215,8 +222,13 @@ export function spine(o,frame,word){
  const heights=[0,4.75,8.7,12.6,16.5,20.4]
  for(let j=0;j<5;j++){
   let z=heights[j],fh=heights[j+1]-z
-  if(j)B(89.69,-13.795,z-.17,143.46,5.13,.34,white)
-  if(j)for(let [a,b] of j===1?[[18,54.04],[57.6,102.07],[105.6,155.7]]:[[18,161.4]]){
+  if(j===1){
+   // Leave the head of T4 open. The original continuous slab and timber ceiling cut through it.
+   B((17.96+t4End)/2,-13.795,z-.17,t4End-17.96,5.13,.34,white)
+   B((t4End+161.42)/2,-15.43,z-.17,161.42-t4End,1.82,.34,white)
+   B((t4End+161.42)/2,-11.46,z-.17,161.42-t4End,.46,.34,white)
+  }else if(j)B(89.69,-13.795,z-.17,143.46,5.13,.34,white)
+  if(j)for(let [a,b] of j===1?[[18,54.04],[57.6,102.07],[105.6,147.1]]:[[18,161.4]]){
    B((a+b)/2,-11.55,z+.085,b-a,.24,.17,0xc0bcb1)
    rail([a,-11.55,z+.146],[b,-11.55,z+.146],1.13)
   }
@@ -264,7 +276,7 @@ export function spine(o,frame,word){
   }
   if(u>17&&u<160){
    bar([u+.37,-16.0,.28],[u+.37,-16,20.2],.059,0xb9b9b0,8)
-   for(let z of heights.slice(1))B(u,-13.98,z-.322,.4,4.95,.46,white)
+   for(let z of heights.slice(1))if(z!==level||u<t4End)B(u,-13.98,z-.322,.4,4.95,.46,white)
   }
  }
  B(83.45,-13.95,20.35,156.34,5.44,.38,white)
@@ -276,14 +288,25 @@ export function spine(o,frame,word){
  facadeText(word)
  stairs.forEach(twin)
  group('集成楼 · 北端外梯 T4')
- flight(168.4,-13.1,-1,18,2.5,2.5,36)
+ flight(...t4)
+ // Inclined east return of the guardrail, and a pair of posts beneath the landing.
+ const p1=[t4End,-11.76,level],p2=[153.32,-7.64,level],p3=[147.1,-11.44,level]
+ const bay=[p1,p2,p3,[147.1,-11.94,level],[t4End,-11.94,level]]
+ slab(bay.map(q=>P(...q).slice(0,2)),level-.34,level+.029,white,0xbf968e)
+ rail(p1,p2);rail(p2,p3)
+ B(153.16,-8.32,2.222,.462,.462,4.52,white)
+ B(153.16,-8.32,.136,.493,.493,.272,0x9f988e)
+ B(153.16,-10.03,4.361,.452,3.83,.477,white)
+ for(const u of [161,163.15])for(const r of [-14.39,-11.81])B(u,r,1.04,.24,.24,2.08,white)
 }
 function paving(z,width){
+ const end=z?t4End:161.42
+ const strip=(r,h,d,t,c)=>B((17.98+end)/2,r,h,end-17.98,d,t,c)
  const y=-16.15+width/2
- B(89.7,y,z+.018,143.45,width,.036,0xbf968e)
- for(const edge of [-16.02,-16.28+width])B(89.7,edge,z+.038,143.45,.26,.01,0x746965)
- for(let j=1;j<4;j++)B(89.7,-16.15+j*width/4,z+.04,143.45,.008,.009,0x9e7e76)
- for(let s=18.04;s<161;s+=1.19)B(s,y,z+.04,.009,width-.49,.009,0x927e77)
+ strip(y,z+.018,width,.036,0xbf968e)
+ for(const edge of [-16.02,-16.28+width])strip(edge,z+.038,.26,.01,0x746965)
+ for(let j=1;j<4;j++)strip(-16.15+j*width/4,z+.04,.008,.009,0x9e7e76)
+ for(let s=18.04;s<end;s+=1.19)B(s,y,z+.04,.009,width-.49,.009,0x927e77)
 }
 function plant(s,r,z,i){
  const [x,y]=P(s,r,z),c=[0x835344,0x586555,0x445758][i%3]
@@ -363,10 +386,11 @@ function longHall(word){
  group('集成楼 · 一层长廊')
  paving(0,4.78)
  for(const s of [54.32,57.32,65.12,102.32,105.32,113.12])arch(s)
- B(89.7,-14,4.134,143.56,4.61,.092,white)
- B(89.7,-13.40,4.061,143.56,3.14,.076,0x29231e)
- for(let j=0;j<26;j++)B(89.7,-14.88+j*.119,3.99,143.56,.053,.091,j%3?0x9c6e4d:0x855636)
- for(let j=0;j<25;j++){
+ const span=t4End-18,centre=18+span/2
+ B(centre,-14,4.134,span,4.61,.092,white)
+ B(centre,-13.40,4.061,span,3.14,.076,0x29231e)
+ for(let j=0;j<26;j++)B(centre,-14.88+j*.119,3.99,span,.053,.091,j%3?0x9c6e4d:0x855636)
+ for(let j=0;j<24;j++){
   const s=20.47+5.79*j
   for(let r of [-13.75,-13.1]){
    const t=s+(r<-13.5?-.25:.25)
@@ -418,14 +442,10 @@ function longHall(word){
    const x=u+side*.30
    B(x,-11.56,2.02,.014,.697,3.914,0xf1efeb)
    B(x+side*.009,-11.56,3.89,.009,.618,.013,0x996b5e)
-   // Uneven length and spacing suggest brushwork without assigning a quotation.
-   const count=12+j%5
-   for(let k=0;k<count;k++){
-    const z=3.51-k*2.44/count,th=k*3.71+j*1.37,y=-11.56+.015*cos(th)
-    for(let f of [-1,0,1])bar([x+side*.013,y-.045,z+.036*f+.018*sin(th+f)],
-     [x+side*.013,y+.043+.011*sin(th),z+.035*f+.015*cos(th+f)],.007,0x463e3c,3)
-    bar([x+side*.013,y+.024*sin(th),z+.049],[x+side*.013,y-.025*cos(th),z-.064],.009,0x433a37,3)
-   }
+   // Illustrative couplets drawn from the school motto. No attribution to a particular pier.
+   const verse=['崇理','尚文','厚德','砺学'][(j+(side>0?2:0))%4]
+   for(const [k,ch] of [...verse].entries())
+    word(ch,...P(x+side*.016,-11.56,2.86-k*.56),.299,A+side*pi/2,0x403732,1,true)
    B(x+side*.012,-11.707,.851,.012,.072,.082,0xa34635)
    for(let k=0;k<3;k++){
     const p=(dy,z)=>P(x+side*(.014+.003*k),-11.56+dy,z)

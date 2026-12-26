@@ -7,13 +7,13 @@ export function daylight(renderer){
  const size=new T.Vector2(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const fx=new T.ShaderMaterial({
   depthWrite:false,depthTest:false,
-  uniforms:{imageTex:{value:rt.texture},depth:{value:rt.depthTexture},size:{value:size},lens:{value:new T.Vector3()}},
+  uniforms:{solar:{value:new T.Vector3()},imageTex:{value:rt.texture},depth:{value:rt.depthTexture},size:{value:size},lens:{value:new T.Vector3()}},
   vertexShader:`varying vec2 coord;
   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader:`varying vec2 coord;
   uniform sampler2D imageTex,depth;
   uniform vec2 size;
-  uniform vec3 lens;
+  uniform vec3 lens,solar;
   float dist(vec2 uv){
    float raw=texture2D(depth,uv).x;
    return lens.x*lens.y/(lens.y-raw*(lens.y-lens.x));
@@ -46,6 +46,20 @@ export function daylight(renderer){
    }
    float occlusion=1.-min(.49,ao*.098)*(1.-smoothstep(225.,680.,z));
    rgb*=occlusion;
+   // Occlusion from the actual depth buffer breaks up the aureole behind branches and eaves.
+   if(solar.z>0.){
+    vec2 dir=solar.xy-coord;
+    float radius=length(dir*vec2(size.x/size.y,1.));
+    if(radius<.65){
+     float light=0.;
+     for(int i=0;i<14;i++){
+      vec2 p=coord+dir*((float(i)+.5)/14.);
+      light+=smoothstep(900.,1700.,dist(p));
+     }
+     vec3 glow=vec3(1.,.706,.36)*(light/14.)*exp(-6.7*radius)*solar.z;
+     rgb+=glow*(.21+.062*exp(-24.*radius));
+    }
+   }
    vec2 d=coord-.5;
    rgb*=1.022-.28*dot(d,d);
    rgb=mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,.951);
@@ -56,8 +70,13 @@ export function daylight(renderer){
  })
  const panel=new T.Mesh(new T.PlaneGeometry(2,2),fx)
  panel.frustumCulled=false
- return (scene,camera,preview)=>{
+ return (scene,camera,preview,sun)=>{
   if(preview||!rt.samples){renderer.render(scene,camera);return}
+  camera.updateMatrixWorld()
+  const pos=fx.uniforms.solar.value
+  pos.copy(sun).add(camera.position).project(camera)
+  const visible=pos.z<1&&pos.z>0&&Math.abs(pos.x)<1&&Math.abs(pos.y)<1
+  pos.set(.5+.5*pos.x,.5+.5*pos.y,visible?Math.min(1,6*(1-Math.max(Math.abs(pos.x),Math.abs(pos.y)))):0)
   renderer.getDrawingBufferSize(size)
   rt.setSize(size.x,size.y)
   fx.uniforms.lens.value.set(camera.near,camera.far,camera.projectionMatrix.elements[5]*size.y*.5)

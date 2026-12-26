@@ -2,6 +2,10 @@ import {surroundings,districtMask} from './surroundings.js'
 import {avenue,planting,local} from './avenue.js'
 import {group,copy,rand,unit,cross,sub,mix,tint,ring,add,tube,slab,box,beam,face,rod,pi,pick,cos,sin,hypot,min,max,round,abs,edges,atan2} from './mesh.js'
 import {ground,smooth,stairOffset} from './height.js'
+import {nearSteps} from './approachPlan.js'
+import {outdoorSteps} from './steps.js'
+import {perimeter} from './perimeter.js'
+import {southCourt} from './gateCourt.js'
 import soil from './terrain.json'
 import map from '../考据/地图/map.json'
 import buildings from '../考据/cad/buildings.json'
@@ -38,7 +42,7 @@ function orchard(){
  const seen=[]
  for(let [x,y,kind] of trees.slice().sort((a,b)=>a[2].localeCompare(b[2]))){
   const [s,r]=local(x,y)
-  if(kind==='new'||(s>4&&s<177&&r>-4&&r<16)||hypot(x-117.5,y+233.5)<24)continue
+  if(kind==='new'||(s>4&&s<177&&r>-4&&r<16)||hypot(x-117.3005,y+229.353)<24||nearSteps(x,y,.71))continue
   const small=kind!=='gc122'
   if(small&&(rand()<.32||seen.some(([u,v])=>hypot(x-u,y-v)<5.5)))continue
   const k=pick([1,1,1,1,1,1,2,2,2,2,3,4,5,6,6])
@@ -47,7 +51,20 @@ function orchard(){
   tree(x,y,ground(x,y),k,size)
   seen.push([x,y])
  }
- console.log('Campus trees',47+seen.length)
+ // The canopy on the orthophoto fills the wedges north of 崇文馆 and west of the court path.
+ // Keep the diagonal path and its junctions free. Reuse the existing tree species.
+ const grove=[[-142.4,36.7,1],[-137.5,35.6,2],[-126.8,37.7,1],[-122,36.1,1],[-118.8,30.5,2],
+  [-114.7,34.1,1],[-112.4,28.9,6],[-166.8,33.7,1],[-178.1,33.8,2],[-190.2,35.7,1],
+  [-97.2,96.8,2],[-94.9,104.4,1],[-96.7,117.5,1],[-97.4,134.6,2],[-95.6,153.8,1]]
+ let added=0
+ group('篮球场 · 林下树皮和白灰保护层')
+ for(const [x,y,k] of grove){
+  if(seen.some(([u,v])=>hypot(x-u,y-v)<3.4))continue
+  const z=ground(x,y),size=.89+.083*sin(x*3.42)
+  tree(x,y,z,k,size);added++
+  tube(x,y,z,.168*size,.134*size,1.03,0xdddcd1,11)
+ }
+ console.log('Campus trees',47+seen.length+added)
  // Landscape plan 1150F, the tree at the corner of the L-shaped seat.
  tree(81.15,-228.023,-.963,1,.86)
  const hills=[]
@@ -107,55 +124,12 @@ function orchard(){
    for(let i=1.5;i<len;i+=1.02){
     const [x,y]=add(add(a,u,i),n,1.21)
     const [s,r]=local(x,y);if(s>0&&s<172&&r>=-4&&r<=15)continue
-    if(inside(x,y,p))copy(g,x,y,ground(x,y),.75+rand()*.27,rand()*pi)
+    if(inside(x,y,p)&&!nearSteps(x,y,.64))copy(g,x,y,ground(x,y),.75+rand()*.27,rand()*pi)
    }
   }
  }
 }
-export function landscape(){land();scenery();wall();orchard()}
-
-// 校园外围铁艺栏杆：矮墙压顶、白色方管栏杆，顶部每开间装金色五瓣花饰。
-function wall(){
- const M=group('校园围墙 · 铁艺花饰栏杆模块')
- const iron=0xe2e4de,iron2=0xcfd3cd,gold=0xd9aa50,gold2=0xc25a3a
- box(1.5,0,.19,3.0,.26,.46,0x98968c)
- box(1.5,0,.44,3.0,.32,.06,0xb8b5aa)
- box(0,0,1.0,.17,.17,2.0,iron)
- box(0,0,2.03,.22,.22,.07,0xf1f0e8)
- tube(0,0,2.06,.07,.02,.18,gold,8)
- box(1.5,0,1.9,2.84,.055,.055,iron)
- box(1.5,0,.62,2.84,.045,.045,iron)
- for(let k=0;k<11;k++){
-  const x=.26+k*.248
-  box(x,0,1.28,.032,.032,1.28,iron)
-  tube(x,0,1.92,.03,.004,.15,iron2,4)
- }
- for(const x of [.82,1.5,2.18]){
-  rod([x,0,1.92],[x,0,2.07],.013,0xb9944a,5)
-  const cz=2.17
-  for(let j=0;j<5;j++){
-   const a=j*2*pi/5+pi/2,ca=cos(a),sa=sin(a),px=-sa*.046,pz=ca*.046
-   const tip=[x+ca*.135,0,cz+sa*.135],l=[x+ca*.052+px,0,cz+sa*.052+pz],r=[x+ca*.052-px,0,cz+sa*.052-pz]
-   face([[x,.016,cz],add(l,[0,.016,0]),add(tip,[0,.016,0]),add(r,[0,.016,0])],j%2?gold:tint(gold,.94))
-   face([[x,-.016,cz],add(r,[0,-.016,0]),add(tip,[0,-.016,0]),add(l,[0,-.016,0])],j%2?tint(gold,.92):gold)
-  }
-  for(const s of [1,-1]){
-   const p=Array.from({length:8},(_,i)=>[x+cos(i*pi/4)*.038,s*.022,cz+sin(i*pi/4)*.038])
-   face(s>0?p:p.reverse(),gold2)
-  }
- }
- group('校园围墙')
- const gaps=[[95.5,-208.5,12.6],[-4.4,248.7,8]]
- for(const [a,b] of edges(boundary)){
-  const dx=b[0]-a[0],dy=b[1]-a[1],L=hypot(dx,dy),ux=dx/L,uy=dy/L,ang=atan2(dy,dx)
-  const n=max(1,round(L/3)),step=L/n
-  for(let i=0;i<n;i++){
-   const x=a[0]+ux*i*step,y=a[1]+uy*i*step,mx=x+ux*step*.5,my=y+uy*step*.5
-   if(gaps.some(([gx,gy,r])=>hypot(mx-gx,my-gy)<r))continue
-   copy(M,x,y,ground(mx,my)-.03,step/3,ang)
-  }
- }
-}
+export function landscape(){land();outdoorSteps();scenery();perimeter();orchard()}
 
 function groundFace(p,c,dz=0){
  // Bisect long edges in the sloped sections to match the graded lawns.
@@ -168,9 +142,21 @@ function groundFace(p,c,dz=0){
  // Keep the mesh under the stone treads, including faces that span the entire shallow channel.
  const nearStair=large>.5 && max(a[0],b[0],c1[0])>-83 && min(a[0],b[0],c1[0])<-11 &&
     p.some(q=>stairOffset(...q)>-.7) && p.some(q=>stairOffset(...q)<7.3)
- if(large>5.2||nearStair){
+ // Match the subdivision on shared edges. Using the triangle centroid could leave
+ // an open seam opposite the first flight of steps on the sloped dormitory paths.
+ let refine=0
+ if(large>1.38&&max(a[0],b[0],c1[0])>30&&min(a[0],b[0],c1[0])<105&&
+    max(a[1],b[1],c1[1])>-140&&min(a[1],b[1],c1[1])<40){
+  for(let j=0;j<3;j++){
+   const u=p[j],v=p[(j+1)%3],length=hypot(...sub(u,v))
+   if(length>Math.max(1.38,refine)&&nearSteps(...mix(u,v,.5),length*.5+1.5)){
+    i=j;refine=length
+   }
+  }
+ }
+ if(large>5.2||nearStair||refine){
   const u=p[i],v=p[(i+1)%3],w=p[(i+2)%3],m=mix(u,v,.5)
-  if(nearStair||large>32||abs(ground(...u)-ground(...v))>.03||abs(ground(...m)-ground(...u))>.025){
+  if(nearStair||refine||large>32||abs(ground(...u)-ground(...v))>.03||abs(ground(...m)-ground(...u))>.025){
    groundFace([u,m,w],c,dz);groundFace([m,v,w],c,dz);return
   }
  }
@@ -183,6 +169,7 @@ function contour(A,B,e,depth,w,c){
  let L=hypot(...sub(B,A)),n=Math.ceil(L/4)
  for(let i=0;i<n;i++){
   let a=mix(A,B,i/n),b=mix(A,B,(i+1)/n)
+  if(nearSteps(...mix(a,b,.5),1.5))continue
   rod([...a,ground(...a)+e],[...b,ground(...b)+e],w,c,depth)
  }
 }
@@ -349,11 +336,22 @@ function distanceToLine(x,y,line){
  }
  return Math.sqrt(best)
 }
+// Past the two clipped OSM endpoints, carry the water out of the aerial framing.
+// Only the short seam on each polygon is surveyed. The distant bends are scenic.
+const extensions=[
+ [[200.45,833.79],[367.88,804.81],[416,887],[478,980],[540,1105],[650,1410],[493,1410],[399,1150],[330,1020],[271,947],[224,887]],
+ [[807.65,-621.42],[802.24,-792.6],[934,-821],[1044,-887],[1206,-956],[1420,-979],[1420,-830],[1260,-808],[1098,-751],[956,-666]]
+]
 function ridges(x,y){
  let d=max((x-275)*.94+y*.077,(y-308)*.9+(x-230)*.16,-x-468,-y-527,(-x+y-500)*.67,(-x-y-642)*.66)
  let noise=sin(x*.018+y*.006)*14+sin(y*.025-x*.009)*16+sin(x*.04+y*.04)*7+cos(x*.066-y*.032)*4
  if(d<=-2||inside(x,y,map.water))return -3.48
- const shoulder=min(distanceToLine(x,y,map.water)-23,distanceToLine(x,y,map.road)-31)
+ let shoulder=min(distanceToLine(x,y,map.water)-23,distanceToLine(x,y,map.road)-31)
+ if(y>690||x>670){
+  const bank=y>690?extensions[0]:extensions[1]
+  if(inside(x,y,bank))return -3.48
+  shoulder=min(shoulder,distanceToLine(x,y,bank)-23)
+ }
  return -3.48+smooth(0,119,shoulder)*(1-districtMask(x,y))*(smooth(-2,286,d)*(88+noise*.84)+smooth(255,750,d)*(62+21*sin(y*.011)+noise*.65+3*sin(.145*x+.232*y)))
 }
 function scenery(){
@@ -397,52 +395,29 @@ function scenery(){
   if(L<5)continue
   for(let t=0;t<L;t+=3.1){
    const p=add(add(a,v,t),n,8.2)
-   if(p[0]<16||p[0]>172||(p[0]>103&&p[0]<122))continue
+   if(p[0]<16||p[0]>172||(p[0]>38&&p[0]<69))continue
    copy(fence,p[0],p[1],-1.27,1,atan2(v[1],v[0]))
   }
  }
  group('校前广场')
  // A gently sloped transition around the road bend.
  for(let i=0;i<2;i++){
-  const a=[82-i*6,-217-i*3.7],b=[97-i*7,-210-i*3.9]
+  const a=[82-i*6,-217-i*3.7],b=i?[90,-213.9]:[93.66,-210.72]
   beam(a,b,-.13-.44*i,2.45,.3,0xb8b5aa)
  }
  const apron=[[13,-236],[35,-255],[108,-304],[155,-252],[146,-212],[143,-200],[105,-204],[80,-217],[56,-238.75],[29,-221]]
  slab(apron,-3.47,-1.33,0xb0b0a7)
- for(let [a,b] of edges(boundary).slice(24,31)){
-   const u=add(a,[0,-14]),v=add(b,[0,-14])
-   face([[...a,.014],[...b,.014],[...v,-1.31],[...u,-1.31]],0xb6b4ac)
- }
- // 校前广场 z19 卫星图：大环岛（沥青环道、土黄色中央圆岛、白色标线、北口斑马线），
- // 南侧为放射状扇形铺装。原小型绿岛与球形灌木予以移除。
- group('校前广场 · 环岛与扇形铺装','paving')
+ southCourt()
+ group('校前广场 · 扇形铺装','paving')
  {
-  const Z=-1.33,cx=117.5,cy=-233.5,R=22.4,ri=11.0
-  const ring=(r0,r1,z,c,n=64)=>{
-   for(let i=0;i<n;i++){
-    const a=i/n*2*pi,b=(i+1)/n*2*pi
-    face([[cx+r0*cos(a),cy+r0*sin(a),z],[cx+r1*cos(a),cy+r1*sin(a),z],[cx+r1*cos(b),cy+r1*sin(b),z],[cx+r0*cos(b),cy+r0*sin(b),z]],c)
-   }
-  }
-  ring(R,R+.5,Z+.075,0xc2beb2)
-  ring(ri+1.05,R,Z+.07,0x7c807e)
-  ring(ri,ri+1.05,Z+.13,0xd8d2c4,56)
-  ring(ri-.55,ri,Z+.19,0xcdbfa6,56)
-  ring(0,ri-.55,Z+.21,0xb78c62,56)
-  ring(0,.65,Z+.22,0xa67a52,16)
-  for(const [r,n] of [[15.3,40],[18.7,48]])for(let i=0;i<n;i++){
-   const a=i/n*2*pi,b=a+(2*pi/n)*.46,z=Z+.083
-   face([[cx+r*cos(a),cy+r*sin(a),z],[cx+(r+.17)*cos(a),cy+(r+.17)*sin(a),z],[cx+(r+.17)*cos(b),cy+(r+.17)*sin(b),z],[cx+r*cos(b),cy+r*sin(b),z]],0xe9e7df)
-  }
-  for(const r of [11.9,21.5])ring(r,r+.15,Z+.082,0xe6e4dc)
-  for(let i=0;i<12;i++)box(112.9+i*1.08,-207.6,Z+.085,.5,3.6,.012,0xeceae2)
+  const Z=-1.33
   const fx=98.7,fy=-275.5,fz=Z+.08
   const fan=(r0,r1,a0,a1,c,n=1)=>{for(let i=0;i<n;i++){
    const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n
    face([[fx+r0*cos(a),fy+r0*sin(a),fz],[fx+r1*cos(a),fy+r1*sin(a),fz],[fx+r1*cos(b),fy+r1*sin(b),fz],[fx+r0*cos(b),fy+r0*sin(b),fz]],c)
   }}
-  fan(5.4,23.2,0,pi,0xc9bda4,26)
-  for(let i=0;i<13;i+=2)fan(5.4,23.2,i*pi/13,(i+1)*pi/13,0xd9cfb6)
+  // One face per sector. Overlapping inlays produce black wedges in Cycles.
+  for(let i=0;i<26;i++)fan(5.4,23.2,i*pi/26,(i+1)*pi/26,Math.floor(i/2)%2?0xc9bda4:0xd9cfb6)
   for(let i=0;i<26;i++){
    const a=i*pi/26,b=a+.012,z=fz+.012
    face([[fx+5.4*cos(a),fy+5.4*sin(a),z],[fx+23.2*cos(a),fy+23.2*sin(a),z],[fx+23.2*cos(b),fy+23.2*sin(b),z],[fx+5.4*cos(b),fy+5.4*sin(b),z]],0xa99f8a)
@@ -450,10 +425,10 @@ function scenery(){
   fan(2.3,5.4,0,2*pi,0xd8d1c0,28)
   fan(0,2.3,0,2*pi,0xb9ad95,20)
  }
- for(let [x,y] of [[65,-259],[53,-251],[42,-243]])for(let i=0;i<9;i++)box(x+i*.72,y+i*1.12,-1.229,3.8,.62,.038,0xf1f0df,-.56)
  group('马金溪 · 岸线')
  for(let [p] of soil.bank)slab(p,-3.48,-2.72,0xbeb9a3)
  group('马金溪','river')
  for(let [p] of soil.river)slab(p,-2.72,-2.58,0x4a7271)
+ for(const p of extensions)slab(p,-2.72,-2.58,0x4a7271)
  surroundings()
 }

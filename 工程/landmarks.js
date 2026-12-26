@@ -85,34 +85,6 @@ export function landmarks(word){
  }
  box(...at(4.14,.84),.434,.548,1.67,steel,.386)
  box(...at(4.14,1.15),.372,.562,.643,slate,.386)
- // 南门 · 伸缩门：海大 02 号实拍的不锈钢交叉格栅伸缩门，平时收拢停靠在东侧门柱内侧。
- group('南门 · 伸缩门')
- {
-  const steel2=0xb2b8b9, dark=0x4d5456
-  const A2=Math.atan2(W(0,1,0)[1]-W(0,0,0)[1],W(0,1,0)[0]-W(0,0,0)[0])
-  const sLine=r=>-1.08+(r+4.12)*(1.30/19.45)+.42
-  const at=(r,z)=>{const [x,y]=W(sLine(r),r,0);return [x,y,z]}
-  const [gx,gy]=at(14,0),z0=ground(gx,gy)
-  const put=(r,z,w,d,h,c)=>box(...at(r,z),w,d,h,c,A2)
-  for(let k=0;k<7;k++){
-   const r=13.30+k*.21
-   for(const rr of [r,r+.21]){
-    rod(at(rr,z0+.06),at(rr,z0+1.62),.031,steel2,6)
-    put(rr,z0+.045,.09,.2,.09,dark)
-   }
-   for(const z of [.28,.74]){
-    rod(at(r,z0+z),at(r+.21,z0+z+.52),.019,dark,5)
-    rod(at(r,z0+z+.52),at(r+.21,z0+z),.019,dark,5)
-   }
-   put(r+.105,z0+.15,.2,.07,.24,dark)
-   rod(at(r,z0+1.46),at(r+.21,z0+1.46),.024,steel2,5)
-  }
-  put(15.16,z0+.84,.62,.38,1.68,steel2)
-  put(15.16,z0+1.70,.66,.42,.08,0xc9ced0)
-  put(15.16,z0+.46,.54,.40,.92,dark)
-  put(15.16,z0+1.80,.16,.16,.12,0xb6392e)
-  for(const rr of [14.95,15.37])put(rr,z0+.09,.12,.42,.18,0x3a4042)
- }
  group('南门 · 树池坐凳')
  const cx=81.15,cy=-228.023,dir=.433
  const bench=(u,v,z,w,d,h,c)=>box(cx+cos(dir)*u-sin(dir)*v,cy+sin(dir)*u+cos(dir)*v,z,w,d,h,c,dir)

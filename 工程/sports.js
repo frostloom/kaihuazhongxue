@@ -1,3 +1,4 @@
+import {trainingHall,poolEquipment} from './trainingHall.js'
 // CAD metres. East and north are the two plan axes, Z is relative to 121.80 m.
 export function sports({group,box,beam,slab,tube,rod,face}) {
   const pi=Math.PI, white=0xfff9eb, metal=0x516878, iron=0xb4c5c7;
@@ -366,17 +367,28 @@ export function sports({group,box,beam,slab,tube,rod,face}) {
     for(const h of [1.55,2.22]) rail([x,py-28],[x,py+28],h,iron);
   }
 
+  poolEquipment(px,py);
+  trainingHall();
   group('风雨馆 · 门厅与侧门');
   const glass=0x354b5b,frame=0x9b9f99;
   // Main doors face the southern approach off the rotunda.
-  function door(cx,cy,a,span){
+  function door(cx,cy,a,span,open=false){
     const u=Math.cos(a),v=Math.sin(a);
     function at(x,d,z,w,t,h,c){box(cx+u*x+v*d,cy+v*x-u*d,z,w,t,h,c,a)}
-    at(0,.006,2.56,span,.217,3.832,frame);
+    if(open)at(0,.006,4.047,span,.217,.831,frame);
+    else at(0,.006,2.56,span,.217,3.832,frame);
     at(0,.131,4.047,span-.16,.059,.653,glass);
     at(0,.236,4.431,span+.21,.584,.104,white);
     at(0,.396,.736,span+.343,.989,.146,0xc3b9aa);
     for(let side of [-1,1]){
+      if(open){
+        at(side*1.445,-.151,2.214,.141,.774,2.938,frame);
+        at(side*1.354,.785,2.215,.096,1.36,2.894,frame);
+        at(side*1.354,.785,2.215,.125,1.213,2.73,glass);
+        at(side*1.254,1.295,2.099,.041,.042,.827,iron);
+        for(const z of [1.716,2.488])at(side*1.273,1.295,z,.08,.047,.046,iron);
+        continue;
+      }
       const x=side*(span*.25-.016);
       at(x,.134,2.228,span*.48,.096,2.931,0x7a8489);
       at(x,.194,2.304,span*.48-.119,.042,2.624,glass);
@@ -391,50 +403,61 @@ export function sports({group,box,beam,slab,tube,rod,face}) {
   }
   for(let y of [84.8,188.2]){
     const x=-31.768+.329*(y-68.473)/136.408;
-    door(x+.332,y,pi/2,3.06);
+    door(x+.332,y,pi/2,3.06,true);
     block(x+1.153,y,4.512,2.54,4.27,.205,0xe6e2d5);
     for(let k of [-1,1])rod([x+.28,y+k*1.835,5.55],[x+2.389,y+k*1.835,4.687],.032,metal);
   }
-  group('篮球场');
+  group('篮球场 · 硅胶面层','hardcourt');
   // The eleven 90-degree dop_02110402 inserts use 15 by 28 metre courts,
   // a trapezoidal key and a 6.255 m arc. The model follows those dimensions.
   const pad=[[-196.54,40.17],[-107.71,40.15],[-107.19,163.65],[-127.33,163.86],
     [-127.39,133.55],[-156.54,133.61],[-156.61,103.4],[-179.06,103.54],
     [-179.18,73.34],[-196.42,73.39]];
-  slab(pad,.65,.725,0x619789);
+  slab(pad,.34,.725,0x588b7b);
+  // Paint is flush with the wearing course. No raised slabs or curbs on the play surface.
+  function line(a,b,w=.064,c=white,z=.806){
+    const dx=b[0]-a[0],dy=b[1]-a[1],scale=w/2/Math.hypot(dx,dy)
+    const at=(p,k)=>[p[0]-dy*scale*k,p[1]+dx*scale*k,z]
+    face([at(a,-1),at(b,-1),at(b,1),at(a,1)],c)
+  }
+  function arcLine(x,y,r,a,b,n){
+    const edge=arc(x,y,r,a,b,n)
+    for(let i=0;i<n;i++)line(edge[i],edge[i+1])
+  }
   for(let row=0;row<3;row++) for(let col=[0,1,3][row];col<5;col++){
     const x=-185.71+17*col, y=56.653+30.5*row;
-    block(x,y,.725,15.88,29.08,.04,0x467d91);
+    block(x,y,.725,15.88,29.08,.04,0x407f82);
     block(x,y,.765,15,28,.035,0x588da2);
-    stripe([x-7.5,y],[x+7.5,y],.80,.098);
-    curve(x,y,1.8,0,2*pi,24,.835,.095);
+    line([x-7.5,y],[x+7.5,y]);
+    arcLine(x,y,1.8,0,2*pi,48)
     for(const s of [-1,1]){
-      const end=y+14*s, free=y+8.537*s, basket=y+11.755*s;
-      slab([[x-2.625,end],[x+2.625,end],[x+1.8,free],[x-1.8,free]],.80,.835,0xc97b58);
-      stripe([x+s*7.5,y-14],[x+s*7.5,y+14],.80,.105);
-      stripe([x-7.5,end],[x+7.5,end],.84,.105);
+      const end=y+14*s, free=y+8.537*s, basket=y+11.755*s
+      const key=[[x-2.625,end],[x+2.625,end],[x+1.8,free],[x-1.8,free]].map(p=>[...p,.802])
+      face(s===1?key.reverse():key,0xc97b58)
+      line([x+s*7.5,y-14],[x+s*7.5,y+14])
+      line([x-7.5,end],[x+7.5,end])
       for(const j of [-1,1]){
-        stripe([x+j*2.625,end],[x+j*1.8,free],.875,.098);
-        stripe([x+j*6.25,end],[x+j*6.25,y+s*11.5],.80,.098);
+        line([x+j*2.625,end],[x+j*1.8,free])
+        line([x+j*6.25,end],[x+j*6.25,y+s*11.5])
+        for(let i=1;i<=4;i++){
+          const px=x+j*(2.625-i*.137),py=end-i*.91*s
+          line([px,py],[px+.23*j,py],.052)
+        }
       }
-      stripe([x-1.8,free],[x+1.8,free],.84,.095);
-      curve(x,free,1.8,0,2*pi,20,.875,.095);
-      curve(x,basket,6.255,-s*pi/2-1.53,-s*pi/2+1.53,26,.80,.098);
-      // Freestanding backstops face into the court.
-      const base=y+s*14.65, board=basket+s*.40;
-      block(x,base,.725,.68,.69,.36,0x35566a);
-      block(x,base,1.085,.2,.24,2.19,0x247468);
-      rod([x,base,2.53],[x,board,4.03],.11,0x247468);
-      rail([x,base],[x,board],3.27,0x247468,.10);
-      block(x,board,3.68,1.82,.095,1.07,0xf7f4e8);
-      block(x,board-s*.065,3.82,.64,.042,.5,0x9f5b39);
-      block(x,board-s*.100,3.88,.52,.035,.38,white);
-      rail([x,board],[x,basket],3.85,0xbd4926,.05);
-      curve(x,basket,.238,0,2*pi,12,3.83,.068,0xda5429);
-      for(let k=0;k<4;k++) {
-        const a=k*pi/2, dx=Math.cos(a), dy=Math.sin(a);
-        rod([x+.23*dx,basket+.23*dy,3.83],[x+.14*dx,basket+.14*dy,3.46],.018,white,4);
-      }
+      line([x-1.8,free],[x+1.8,free])
+      arcLine(x,free,1.8,-s*pi/2-pi/2,-s*pi/2+pi/2,24)
+      for(let i=0;i<12;i++)arcLine(x,free,1.8,s*pi/2-pi/2+i*pi/12,s*pi/2-pi/2+(i+.55)*pi/12,2)
+      arcLine(x,basket,6.255,-s*pi/2-1.53,-s*pi/2+1.53,52)
+      // Stanchions, nets, and boards are one linked Blender mesh, placed after import.
     }
+  }
+  group('篮球场 · 边沟和场边休息凳')
+  for(const [x,a,b] of [[-106.97,42,161],[-196.25,41,73],[-178.94,74,103],[-156.35,104,132]]){
+    block(x,(a+b)/2,.703,.31,b-a,.045,0x566464)
+    for(let t=a+.4;t<b;t+=.81)block(x,t,.748,.282,.752,.016,0x899191)
+  }
+  for(const y of [50,66,87,102,115,130,147]){
+    for(const k of [-1,1])block(-105.42,y+.86*k,.648,.53,.122,.418,0x707c78)
+    for(let k=-2;k<=2;k++)block(-105.42+k*.106,y,1.067,.094,2.38,.06,0x995b3d)
   }
 }

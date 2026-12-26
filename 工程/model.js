@@ -6,4 +6,4 @@ import * as mesh from './mesh.js'
 landscape()
 sports({...mesh,ground})
 architecture()
-mesh.exportGLB('开化中学.glb')
+mesh.exportGLB('考据/过程截图/校园底稿.glb')

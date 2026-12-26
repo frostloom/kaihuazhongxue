@@ -113,8 +113,8 @@ export function avenue(tree){
  for(let s=16;s<171;s+=18){
   for(let d of [.21,13.5]){
    let p=avenuePoint(s,d),z=ground(...p)
-   beam(add(p,axis,-.31),add(p,axis,.31),z+.016,.37,.038,0x484642)
-   for(let k=-6;k<=6;k++)beam(add(add(p,axis,k*.046),right,-.17),add(add(p,axis,k*.046),right,.17),z+.039,.024,.015,0x7d7b70)
+   beam(add(p,axis,-.31),add(p,axis,.31),z-.017,.37,.038,0x484642)
+   for(let k=-6;k<=6;k++)beam(add(add(p,axis,k*.046),right,-.17),add(add(p,axis,k*.046),right,.17),z+.002,.024,.008,0x7d7b70)
   }
  }
  group('银杏大道 · 步道灯及休息座椅')

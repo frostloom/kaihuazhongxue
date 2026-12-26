@@ -6,6 +6,7 @@ args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 scene=bpy.context.scene
 root=Path(bpy.data.filepath).parent
 test='--proof' in args
+poster='--poster' in args
 dest=root/('考据/过程截图/v8试光' if test else '预览/渲染')
 dest.mkdir(exist_ok=True,parents=True)
 if '--cpu' not in args:
@@ -21,7 +22,13 @@ if '--cpu' not in args:
             break
         except (TypeError,RuntimeError):
             pass
-if test:
+if poster:
+    scene.render.resolution_x=3200
+    scene.render.resolution_y=1800
+    scene.render.resolution_percentage=100
+    scene.cycles.samples=80
+    scene.cycles.adaptive_threshold=.019
+elif test:
     scene.render.resolution_percentage=40
     scene.cycles.samples=5
 else:
@@ -29,10 +36,10 @@ else:
 scene.render.use_persistent_data=True
 scene.render.use_file_extension=True
 cams={m.frame:m.camera for m in scene.timeline_markers if m.camera}
-for f in [int(arg) for arg in args if arg.isdecimal()] or sorted(cams):
+for f in ([30] if poster else [int(arg) for arg in args if arg.isdecimal()] or sorted(cams)):
     scene.frame_set(f)
     scene.camera=cams[f]
-    out=dest/(cams[f].name.replace(' · ','_')+'.png')
+    out=root/'开化中学·金秋宣传图.png' if poster else dest/(cams[f].name.replace(' · ','_')+'.png')
     scene.render.filepath=str(out)
     print('Rendering',f,out,flush=True)
     try:

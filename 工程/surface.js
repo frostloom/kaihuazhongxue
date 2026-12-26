@@ -18,8 +18,23 @@ function load(src){
 const tex={lawn:load(lawn),wall:load(wall),bark:load(bark),pavement:load(pavement),aerial:load(forest)}
 export const panorama=load(panoramaSrc),texturesReady=Promise.all(reads)
 panorama.colorSpace=T.SRGBColorSpace
+// Keep the reflected panorama aligned with the visible sky in every season.
+export const sunDirection={value:new T.Vector3(0,1,0)}
+export const skyLookup=`
+ uniform vec3 daylight;
+ vec3 sampleSky(vec3 r){
+  vec2 uv=vec2(.596+(atan(r.z,r.x)-atan(daylight.z,daylight.x))*.159155,.5+asin(clamp(r.y,-1.,1.))*.31831);
+  return texture2D(skyTex,uv).rgb;
+ }
+`
 // Coordinates are in metres, including the compass bearing of the school avenue.
 const surface={
+ hardcourt:`
+ vec2 st=wp.xz;
+ float grainFloor=texture2D(wall,st*.83).g;
+ float dye=texture2D(wall,st*.047).g;
+ if(vColor.g<.85)diffuseColor.rgb*=clamp(.98+.47*(grainFloor-.51)+.62*(dye-.515),.67,1.26);
+ `,
  track:`
  vec2 q=wp.xz;
  float speckle=texture2D(wall,q*1.84).g-.52;
@@ -34,7 +49,7 @@ const surface={
  vec3 eye=normalize(cameraPosition-wp);
  vec2 flow=texture2D(wall,wp.xz*vec2(.12,.68)).rg-.525;
  vec3 viewRay=reflect(-eye,normalize(vec3(flow.x,1.,flow.y)));
- vec3 reflected=texture2D(skyTex,vec2(.5+atan(viewRay.z,viewRay.x)*.15915,.5+asin(clamp(viewRay.y,-1.,1.))*.318)).rgb;
+ vec3 reflected=sampleSky(viewRay);
  diffuseColor.rgb=mix(diffuseColor.rgb*(1.+flow.g*.77),reflected,.14+.49*pow(1.-max(eye.y,0.),3.));
  `,
  desks:`
@@ -80,6 +95,12 @@ const surface={
  if(plaza)diffuseColor.rgb*=vec3(.91,.832,.76);
  vec3 grime=texture2D(wall,wp.xz/15.).rgb;
  diffuseColor.rgb*=clamp(pow(tile/vec3(.525,.482,.435),vec3(1.69)),.29,1.6)*(.4+.96*grime.g);
+ vec3 paveView=normalize(wp-cameraPosition);
+ vec2 pits=texture2D(wall,pav*.36).rg-.52;
+ float damp=smoothstep(.405,.636,grime.g+.32*pits.y-.29*(tile.g-.5))*(1.-frost);
+ vec3 rayPav=reflect(paveView,normalize(vec3(pits.x*.17,1.,pits.y*.17)));
+ float grazing=pow(1.-abs(paveView.y),4.);
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.61,.63),damp);
  `,
  wood:`
  vec2 st=vec2(atan(localPoint.z,localPoint.x)*.15915,localPoint.y*.68);
@@ -118,7 +139,7 @@ const surface={
  float flow=texture2D(aerial,wp.zx*vec2(.017,.004)).g-.38;
  float fres=pow(1.-max(v.y,0.),2.);
  vec3 r=reflect(-v,normalize(vec3(ripple,.95,.07*wave)));
- vec3 env=texture2D(skyTex,vec2(.5+atan(r.z,r.x)*.15915,.515+asin(clamp(r.y,-1.,1.))*.316)).rgb;
+ vec3 env=sampleSky(r);
  diffuseColor.rgb=mix(diffuseColor.rgb,env,fres*.63+.17)+vec3(.054*ripple+.027*wave+.057*flow);
  `,
  solid:`
@@ -130,7 +151,7 @@ const surface={
  float base=smoothstep(.05,2.,wp.y);
  float patina=mix(.70,1.,base)*clamp(.33+1.26*mineral.g+(water-.531)*.62,.6,1.37);
  diffuseColor.rgb*=patina;
- bool flecked=top>.82&&vColor.r>.45&&vColor.r<.58&&vColor.g>.25&&vColor.g<.36&&vColor.b>.2&&vColor.b<.33;
+ bool flecked=isTerrazzo||top>.82&&vColor.r>.45&&vColor.r<.58&&vColor.g>.25&&vColor.g<.36&&vColor.b>.2&&vColor.b<.33;
  if(flecked){
   float rock=texture2D(wall,plane*1.56).g;
   float chips=texture2D(lawn,plane*2.1).g;
@@ -147,12 +168,12 @@ const surface={
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.91,.96),frost*top*.84);
  }
  // Gloss depends on direction. Keep the mullions matte and darken the reveals.
- if(vColor.b>vColor.r*1.55 && vColor.r<.28 && vColor.b<.54 && vColor.b>0.075 && abs(n.y)<.22){
+ if(isGlass || (vColor.b>vColor.r*1.55 && vColor.r<.28 && vColor.b<.54 && vColor.b>0.075 && abs(n.y)<.22)){
   vec3 v=normalize(wp-cameraPosition);
   vec3 ray=reflect(v,n);
   float fres=pow(1.-abs(dot(v,n)),3.);
   float horizon=.065+texture2D(aerial,vec2(.5+atan(ray.z,ray.x)*.61,.25)).g*.15;
-  vec3 sky=texture2D(skyTex,vec2(.5+atan(ray.z,ray.x)*.159154,.5+asin(clamp(ray.y,-1.,1.))*.318)).rgb;
+  vec3 sky=sampleSky(ray);
   vec3 tree=texture2D(aerial,vec2(.5+atan(ray.z,ray.x)*.78,ray.y*1.6)).rgb;
   vec3 reflected=mix(vec3(.105,.174,.164)*tree.g,sky*vec3(.67,.84,.97),smoothstep(horizon-.034,horizon+.062,ray.y));
   float curtains=fract(plane.x*.339+floor(wp.y/3.96)*.63);
@@ -168,7 +189,7 @@ export function surfaceMaterial(key,ambientMap,frost){
  if(key==='hallLight'||key==='classLight')m.emissive.setHex(0xffedc9)
  if(key==='insidePane'){m.side=T.DoubleSide;m.emissive.setHex(0x8196a4)}
  if(key==='hallScreen')m.emissive.setHex(0x757069)
- const kind=key.startsWith('forest')?'forest':key.startsWith('hedge')?'hedge':key==='context'?'solid':key
+ const kind=key==='window'||key==='terrazzo'?'solid':key.startsWith('forest')?'forest':key.startsWith('hedge')?'hedge':key==='context'?'solid':key
  if(!(kind in surface))return m
  m.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 wp,localPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -179,17 +200,26 @@ export function surfaceMaterial(key,ambientMap,frost){
     point=instanceMatrix*point;
    #endif
    wp=(modelMatrix*point).xyz;`)
-  s.uniforms.aoMap={value:ambientMap};s.uniforms.frost=frost;s.uniforms.skyTex={value:panorama}
+  s.uniforms.aoMap={value:ambientMap};s.uniforms.frost=frost;s.uniforms.skyTex={value:panorama};s.uniforms.daylight=sunDirection
   for(let [k,v] of Object.entries(tex))s.uniforms[k]={value:v}
-  s.fragmentShader='varying vec3 wp,localPoint;uniform sampler2D aoMap,lawn,wall,bark,pavement,aerial,skyTex;uniform float frost;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='varying vec3 wp,localPoint;uniform sampler2D aoMap,lawn,wall,bark,pavement,aerial,skyTex;uniform float frost;\n'+skyLookup+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
+   const bool isGlass=${key==='window'?'true':'false'},isTerrazzo=${key==='terrazzo'?'true':'false'};
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
    diffuseColor.rgb*=.962+grain*.076;
    `+surface[kind]+(['solid','paving','grass'].includes(kind)?`
    vec2 uvAO=vec2(.5)+vec2(wp.x,-wp.z)/640.;
    float ao=texture2D(aoMap,uvAO).r;
    diffuseColor.rgb*=mix(1.,ao,smoothstep(0.,1.,1.-abs(wp.y)*.17)*.91);`:''))
+  if(kind==='paving')s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   // Limit glints to directly sunlit pieces of the paver. The darker soaked
+   // grain and broad reflection of the sky remain visible in partial shade.
+   float direct=clamp(reflectedLight.directDiffuse.r/max(.02,diffuseColor.r),0.,1.);
+   float spec=pow(max(0.,dot(rayPav,daylight)),126.);
+   vec3 wash=sampleSky(rayPav)*(.026+.16*grazing)*(.39+direct);
+   outgoingLight+=damp*(wash+spec*direct*vec3(.72,.52,.29));
+   #include <opaque_fragment>`)
  }
- m.customProgramCacheKey=()=>kind
+ m.customProgramCacheKey=()=>key
  return m
 }

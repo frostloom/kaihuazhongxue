@@ -1,4 +1,3 @@
-import avenue from '../考据/银杏/avenue.json'
 import * as T from 'three'
 import buildings from '../考据/cad/buildings.json'
 let n=1739
@@ -33,7 +32,7 @@ export function shadeMap(gl){
  return new T.CanvasTexture(ctx.canvas)
 }
 // Leaf sprays radiate from the terminal shoots in the exported bare geometry.
-function leafTexture(ginkgo=false,single=false){
+function leafTexture(ginkgo=false){
  const ctx=canvas(512)
  function leaf(x,y,a,s,b){
   ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(s*(.48+.54*rand()),s)
@@ -60,8 +59,7 @@ function leafTexture(ginkgo=false,single=false){
   }
   ctx.restore()
  }
- if(single)leaf(256,315,0,205,240)
- else {
+ {
   for(let j=0;j<(ginkgo?15:21);j++){
    let a=j*2.399+rand()*.35,r=40+145*Math.sqrt(rand()),x=256+r*Math.sin(a),y=252+r*Math.cos(a)
    ctx.strokeStyle='#554532';ctx.beginPath();ctx.lineWidth=1.7;ctx.moveTo(256,375);ctx.quadraticCurveTo(262,282,x,y);ctx.stroke()
@@ -125,23 +123,6 @@ export function canopy(o){
  }
  o.geometry.dispose();o.geometry=g;o.material=mat
 }
-export function autumnFloor(){
- const mat=new T.MeshLambertMaterial({map:leafTexture(true,true),alphaTest:.45,side:T.DoubleSide})
- let mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,13900)
- let tmp=new T.Object3D()
- for(let j=0;j<mesh.count;j++){
-  let t=rand()*155+11,l=rand()<.5
-  let u=rand()<.78?(l?.2+rand()**3*1.5:4.92-rand()**3*2.2):rand()*5
-  let x=80.204-.49870129*t+.86677392*u,y=-178.267+.86677392*t+.49870129*u,s=.108+rand()*.21
-  tmp.position.set(x,.011+.006*rand(),-y)
-  tmp.rotation.set(-1.572+.07*rand(),.035*rand(),rand()*6.28)
-  tmp.scale.set(s,s,1);tmp.updateMatrix()
-  mesh.setMatrixAt(j,tmp.matrix)
-  mesh.setColorAt(j,new T.Color([0xebbc42,0xffc53a,0xfec83e,0xe5a123,0xc88c21,0xd9a046,0xf7d968][j%7]))
- }
- mesh.receiveShadow=true
- return mesh
-}
 // Compact distant foliage. Each tree contains overlapping textured boughs
 // at several angles so its outline holds up both at eye level and from above.
 function thicketMap(){
@@ -194,39 +175,4 @@ export function grove(o){
  m.color=o.material.color;m.name=o.material.name
  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal *= faceDirection;')}
  g.dispose();o.geometry=geom;o.material=m
-}
-// Fine ground cover confined to the surveyed planting islands.
-export function verges(){
- const pos=[],normal=[],color=[],idx=[]
- function blade(x,y,z,w,h,t,shade){
-  const k=pos.length/3,c=Math.cos(t),s=Math.sin(t),lean=h*(.31+rand()*.52)
-  pos.push(x-w*c,y,z-w*s,x+w*c,y,z+w*s,x+w*.6*c-s*lean*.34,y+h*.79,z+w*.6*s+c*lean*.34,x-w*.6*c-s*lean*.34,y+h*.79,z-w*.6*s+c*lean*.34,x-s*lean,y+h,z+c*lean)
-  for(let i=0;i<5;i++){
-   normal.push(-s*.52,.86,c*.52)
-   color.push(...shade.clone().multiplyScalar(i<2?.31:i===4?1.12:.8).toArray())
-  }
-  idx.push(k,k+1,k+2,k,k+2,k+3,k+3,k+2,k+4)
- }
- for(let bed of avenue.beds.slice(0,6)){
-  let range=bed.map(([x,y])=>(x-80.204)*-.49870129+(y+178.267)*.86677392)
-  let start=Math.min(...range),end=Math.max(...range)
-  for(let j=0;j<(end-start)*38;j++){
-   const t=start+rand()*(end-start),r=5.19+rand()*3.54,x=80.204-.49870129*t+.86677392*r,y=-178.267+.86677392*t+.49870129*r
-   let inside=false
-   for(let i=0,k=bed.length-1;i<bed.length;k=i++){
-    let [u,v]=bed[i],[a,b]=bed[k]
-    if((v>y)!=(b>y)&&x<u+(a-u)*(y-v)/(b-v))inside=!inside
-   }
-   if(!inside)continue
-   const tuft=((r<5.69||r>8.43)&&Math.sin(t*1.17)>-.51&&rand()<.38)
-   const green=new T.Color(tuft?0x6e8c39:0x9eae54).multiplyScalar(.68+.65*rand())
-   for(let i=0;i<(tuft?16:5);i++)blade(x+rand()*.13,.048,-y+rand()*.13,tuft?.012:.006,tuft?.145+rand()*.135:.043+rand()*.077,rand()*6.28,green)
-  }
- }
- const g=new T.BufferGeometry()
- for(let [key,array] of [['position',pos],['normal',normal],['color',color]])g.setAttribute(key,new T.Float32BufferAttribute(array,3))
- g.setIndex(idx)
- const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
- const o=new T.Mesh(g,m);o.receiveShadow=true
- return o
 }

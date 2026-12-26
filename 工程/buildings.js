@@ -1,4 +1,5 @@
 import {boulevard} from './boulevard.js'
+import {dormEnd,dormRails,dormGates} from './dorm.js'
 import {library} from './library.js'
 import calligraphy from './calligraphy.json'
 import {spine} from './spine.js'
@@ -37,17 +38,31 @@ function word(str,x,y,z,size,angle,colour,spacing=1.15,brush=false){
 
 function arena(o){
  let circle=o.id==='rotunda',p=o.pts,h=o.elev+o.h
- slab(p,.3,h-.58,0xdedfd6)
+ if(circle)slab(p,.3,h-.58,0xdedfd6)
+ else{
+  // 71E / 71F / 721. The 15 m hall is one clear span, not a solid extrusion.
+  slab(p,.3,.75,0xb7bdb8,0xc7c2af)
+  slab(p,h-.48,h-.12,0xd4d6d2,0xe5e2d7)
+ }
  for(let [a,b] of edges(p)){
   const {L,B,Q}=frame(a,b)
   if(L<.58)continue
   if(!circle&&L>120){
    // East elevation photographed from the sports field. Clearstory above a recessed colonnade.
    const w=L/17
-   B(L/2,.054,8.17,L,.174,15.25,0xedeae1)
+   // Keep both recorded side entrances open below the transoms.
+   const doors=[84.8-a[1],188.2-a[1]]
+   B(L/2,.054,9.7,L,.174,12.19,0xedeae1)
+   const limits=[0,...doors.flatMap(d=>[d-1.38,d+1.38]),L]
+   for(let k=0;k<limits.length;k+=2)
+    B((limits[k]+limits[k+1])/2,.054,2.08,limits[k+1]-limits[k],.174,3.08,0xedeae1)
    for(let i=0;i<17;i++){
     let u=(i+.5)*w
     for(let z of i?[1.98,6.12,10.22]:[6.12]){
+     if(z===1.98&&doors.some(d=>abs(u-d)<w/2+1.4)){
+      for(let k=0;k<8;k++)rand()
+      continue
+     }
      B(u,.15,z,w-.46,.13,3.26,0x777672)
      for(let k=0;k<8;k++){
       const x=u+((k+.5)/8-.5)*(w-.61)
@@ -66,6 +81,7 @@ function arena(o){
    B(8.5*w,4.21,7.12,w*8+.54,.3,.14,stone)
    continue
   }
+  if(!circle)B(L/2,-.106,7.93,L+.025,.247,15.28,0xe8e6dd)
   const bays=max(1,round(L/4.5))
   for(let i=0;i<bays;i++){
    let w=L/bays,u=(i+.5)*w
@@ -153,27 +169,45 @@ function gate(o){
   tube(cx,cy,z+h+.24,R+.7,R+.64,.07,white,40)
   return
  }
- const ht=z+h,bg=0xe6e2d6
- slab(p,z-1.35,ht,bg,roof)
+ // 西南门 198D / 198F. The wider west corner faces the school name wall.
+ const ht=z+h
+ slab(p,z-1.35,ht,0xe6e2d6,roof)
  for(let [i,[a,b]] of edges(p).entries()){
-  const F=frame(a,b),{L,A,P,B,Q}=F
+  const {L,A,P,B,Q}=frame(a,b)
   if(L<.12)continue
-  B(L/2,-.084,ht+.44,L+.07,.255,.93,ivory)
-  B(L/2,-.087,ht+.91,L+.12,.35,.105,white)
+  B(L/2,-.084,ht+.29,L+.07,.255,.654,ivory)
+  B(L/2,-.087,ht+.65,L+.12,.35,.105,white)
+  B(L/2,.01,z+.167,L,.072,.313,0x948f83)
   if(L<2.4)continue
-  const low=z+1.05,high=z+3.02
-  B(L/2,0,ht-.07,L+.3,.5,.25,white)
-  Q(L/2,.034,(low+high)/2,L-.52,high-low,0x445d6f)
-  const n=max(2,round((L-.52)/1.15))
-  for(let k=0;k<=n;k++)Q(L/2-(L-.52)/2+(L-.52)*k/n,.07,(low+high)/2,.09,high-low+.06,0xd9d8cf)
-  B(L/2,.06,low-.07,L-.44,.2,.1,white)
-  B(L/2,.06,high+.07,L-.44,.2,.1,white)
-  for(let m=0;m<4;m++)Q(L/2-(L-.52)/2+(L-.52)*(m+.5)/4,.048,(low+high)/2+.3,(L-.52)/4-.1,.5,0x6d8a98)
-  if(i===2){
-   const u=L*.5
-   B(u,.095,z+1.2,1.32,.08,2.4,0x3d4a4f)
-   B(u,.125,z+1.14,1.2,.06,2.2,0x34464f)
-   B(u,.16,z+1.14,.045,.05,2.2,0xc5c9be)
+  const low=z+.913,high=z+2.918
+  const overhang=[1,2,14,15].includes(i)?.879:.365
+  B(L/2,overhang/2-.08,ht-.213,L+.19,overhang+.24,.183,white)
+  B(L/2,overhang+.037,ht-.129,L+.196,.054,.088,0x9f9b8f)
+  B(L/2,overhang*.407,ht-.32,L-.19,overhang*.61,.031,0xc1b8a4)
+  for(let u=.73;u<L;u+=1.45)tube(...P(u,overhang*.46),ht-.358,.062,.062,.037,0xffedba,10)
+  const n=max(2,round((L-.47)/.968)),w=(L-.47)/n
+  for(let j=0;j<n;j++){
+   const u=.235+(j+.5)*w,door=(i===2&&j===2)||(i===10&&j===1)
+   const y=door?z+.082:low
+   B(u,.024,(high+y)/2,w,.062,high-y,0x414d51)
+   Q(u,.069,(high+y-.465)/2,w-.068,high-y-.535,[0x405862,0x3a5262,0x485d68][(i+j)%3])
+   Q(u,.073,high-.249,w-.072,.376,0x728592)
+   B(u,.086,high-.466,w-.034,.069,.052,0xd4d5ce)
+   for(let side of [-1,1])B(u+side*(w-.045)/2,.092,(high+y)/2,.034,.085,high-y+.043,0xd4d5ce)
+   if(door){
+    B(u,.145,z+.121,w+.082,.351,.09,0xc5beaf)
+    B(u-.31,.174,z+1.143,.034,.041,.52,0xbcc2c7)
+    for(let v of [.919,1.372])B(u-.31,.141,z+v,.037,.1,.032,0xbac3ca)
+    B(u,.095,z+.278,w,.102,.386,0x68767b)
+    B(u,.095,z+1.021,w,.102,.042,white)
+   }else{
+    B(u,.115,low-.042,w,.212,.082,white)
+    if(i===15||i===14)B(u,.095,low+.109,w,.042,.045,0x9ca7a0)
+   }
+  }
+  if(i===15){
+   B(L/2,.095,z+3.25,1.55,.161,.476,0x294157)
+   word('值班室',...P(L/2,.184,z+3.245),.269,A,white,1.29)
   }
  }
 }
@@ -198,7 +232,7 @@ export function architecture(){
   else if(o.cat==='gym')arena(o)
   else walls(o)
  }
- library(frame,word,hallPlan);landmarks(word);pavilion(word);boulevard(word)
+ library(frame,word,hallPlan);landmarks(word);pavilion(word);boulevard(word);dormGates()
 }
 
 // Edge-local coordinates. Positive depth points outward from a counter-clockwise plan.
@@ -211,6 +245,8 @@ function frame(a,b){
 }
 function walls(o){
  let {pts:p,floors:f,h,elev:z,cat:k,id}=o
+ // The dining-hall plan shows an open recess for the south exterior stair and its upper landing.
+ if(id==='food3')p=[p[0],[60.91,-3.50],[68.45,-3.50],[68.45,-9.92],...p.slice(2)]
  const isDorm=k==='dorm',isLib=k==='library',isFood=k==='canteen',isArt=k==='art'
  const ht=z+h, bg=isFood?0xc3cbb6:isDorm?0xe9e4cf:isLib?0xe5e2d7:0xe6e2d6
  const levels=isFood?[0,4.2,8.1,12.6]:Array.from({length:f+1},(_,j)=>j*h/f)
@@ -226,35 +262,9 @@ function walls(o){
   B(L/2,-.087,ht+.91,L+.12,.35,.105,white)
   if(L<2)continue
   const long=L>24
-  // 公寓山墙端：实墙、成组带形窗、角部开敞阳台和楼名牌（据 20/21 号实拍）。
-  if(isDorm&&((X>.45&&X<.97&&Y>.3&&Y<.75&&L>11)||(X<.05&&X>-.05&&Y<-.95&&L>7&&L<12))){
-   const fh=h/f, w=Math.min(2,L*.16), uu=L*.82
-   for(let j=2;j<f;j++){
-    const mid=z+levels[j]+1.95
-    B(L*.36,.035,mid,L*.36,2.05,1.12,0x707a76)
-    Q(L*.36,.085,mid,L*.36-.16,.96,pick([0x5a727c,0x4d6670,0x44596a]))
-    Q(L*.36,.105,mid,.07,.98,0xc0c3bb)
-   }
-   for(let j=1;j<f;j++){
-    const floor=z+levels[j]
-    Q(uu,.04,floor+1.62,w,fh-.56,0x2e3d45)
-    B(uu,.1,floor+1.1,w+.12,.09,.08,railing)
-    B(uu,.1,floor+.85,w+.12,.052,.045,railing)
-    for(let k=0;k<6;k++)Q(uu-w/2+(k+.5)*w/6,.08,floor+.95,.032,.34,railing)
-   }
-   for(const s of [-1,1])B(uu+s*(w/2+.17),.09,z+h/2,.34,.36,h,ivory)
-   Q(L*.36,.06,z+1.42,2.1,2.72,0x3d4f55)
-   ;[...o.name.slice(0,3)].forEach((t,i)=>word(t,...P(L*.36+(i-1)*.88,.11),ht-.42,.7,A,0x3d4444,1.2))
-   const bw=Math.min(5.4,L*.36), bz=z+levels[3]+.7
-   B(L*.36,.06,bz,bw+.24,.1,1.56,0x8c9894)
-   B(L*.36,.095,bz,bw,.13,1.36,0xe3e9e6)
-   word('崇理尚文厚德砺学',...P(L*.36,.17),bz+.32,.22,A,0x2e6f86,1.06)
-   word('浙江省开化中学',...P(L*.36,.17),bz-.04,.205,A,0x3e8a6c,1.1)
-   B(L*.36,.17,bz-.48,bw*.88,.03,.075,0x5aa08f)
-   continue
-  }
+  if(isDorm&&dormEnd(o,F,word))continue
   let balcony=isDorm&&X>.55&&L>10
-  const gallery=(isDorm&&X<-.72&&long)||(isFood&&X<-.72&&L>28)
+  const gallery=(isDorm&&X<-.72&&L>6.8)||(isFood&&X<-.72&&L>28)
   let depth=gallery?1.68:balcony?1.42:.26
   const n=max(1,round((L-.22)/(gallery&&isDorm?7.2:isDorm?3.6:isFood?4.2:4)))
   const width=(L-.26)/n
@@ -263,7 +273,10 @@ function walls(o){
   for(let j=0;j<f;j++){
    let floor=z+levels[j],fh=levels[j+1]-levels[j],wc=floor+fh*.535,wh=min(2.53,fh*.62)
    if(j>0)B(L/2,depth/2,floor-.12,L+.04,depth+.16,.29,white)
-   if(j>0&&(gallery||balcony)){
+   if(isDorm&&(gallery||balcony)){
+    if(!j&&gallery)B(L/2,depth/2,floor-.12,L+.04,depth+.16,.29,white)
+    dormRails(o,F,floor,depth,n,width,balcony)
+   }else if(j>0&&gallery){
     B(L/2,depth+.01,floor+1.065,L,.092,.082,railing)
     B(L/2,depth+.01,floor+.83,L,.052,.043,railing)
     B(L/2,depth+.01,floor+.286,L,.058,.054,railing)
@@ -274,9 +287,20 @@ function walls(o){
     }
    }
    for(let i=0;i<n;i++){
-    const u=.13+width*(i+.5),w=width*(balcony?.74:gallery?.84:isDorm?.7:isFood?.92:.8)
+    const u=.13+width*(i+(balcony?.338:.5)),w=width*(balcony?.56:gallery?.84:isDorm?.7:isFood?.92:.8)
     let door=j===0&&(i===Math.floor(n/2))&&L>10||balcony
     let mid=door?floor+fh*.385:wc,hh=door?fh*.765:wh
+    if(id==='lib3'&&L>28){
+     // Reveals, cap flashing and a recessed plinth on the court side of the north wing.
+     for(const sign of [-1,1]){
+      B(u+sign*(w/2+.076),.095,mid,.139,.201,hh+.32,0xd6d3c7)
+      B(u+sign*(w/2-.047),.104,mid,.053,.085,hh+.065,0x929996)
+     }
+     B(u,.164,mid+hh*.5+.117,w+.294,.355,.165,0xdddcd4)
+     B(u,.224,mid+hh*.5+.024,w+.193,.205,.036,0x9a9d98)
+     if(!door)B(u,.13,mid-hh*.5-.072,w+.235,.303,.099,0xa9aca6)
+     if(j===0&&!door)B(u,.024,.458,width-.055,.135,.287,0x8d8c83)
+    }
     Q(u,.031,mid,w+.10,hh+.12,railing)
     const panes=width>5.5?4:w>2.8?3:2
     for(let m=0;m<panes;m++){
@@ -296,12 +320,13 @@ function walls(o){
     }
     if(!door)B(u,.095,mid-hh/2-.055,w+.18,.23,.13,0xe9e6d8)
     if(balcony){
-     B(u,depth/2,floor-.024,width,depth,.19,white)
-     B(u-width/2,depth/2,floor+fh/2,.16,depth,fh,ivory)
-     B(u+width*.36,depth*.53,floor+fh/2,.18,depth*.9,fh,0xd0cebd)
-     // 公寓南立面东段密排白色竖向格栅（实拍 20/21 号）。
-     if(isDorm&&L>30&&i>=Math.floor(n*.42))
-      for(let k=0;k<7;k++)B(u-width*.43+k*width*.86/6,depth+.09,floor+fh*.5+.03,.085,.3,fh-.34,ivory)
+     const centre=.13+width*(i+.5)
+     B(centre,depth/2,floor-.024,width,depth,.19,white)
+     B(centre-width/2,depth/2,floor+fh/2,.16,depth,fh,ivory)
+     // Keep the main guard open. A narrow equipment bay beside it has a lower guard.
+     B(centre+width*.336,depth-.168,floor+fh-.34,width*.264,.237,.327,0xd8d4c4)
+     if(L>30&&i>=Math.floor(n*.42))
+      for(let k=0;k<3;k++)B(centre+width*(.248+k*.079),depth+.06,floor+fh*.5+.045,.063,.189,fh-.34,ivory)
     }
    }
   }
@@ -346,9 +371,8 @@ function walls(o){
     for(let r=0;r<3;r++)B(L/2,2-r*.23,z+.05+r*.105,9-r*.18,4-r*.46,.13,stone)
   }
   if(isFood&&id==='food3'&&X>.95&&L>29){
-   // 南立面入口挑檐与台阶（改造图）。原竖幅红底楼名在实拍与图纸中均无依据，予以移除。
+   // 南立面入口挑檐。下方的踏步与行走面共用室外台阶剖面。
    B(L/2,1.27,z+3.55,min(L*.3,9),3,.27,ivory)
-   for(let r=0;r<3;r++)B(L/2,2-r*.23,z+.05+r*.105,8-r*.18,4-r*.46,.13,stone)
   }
  }
  if(k==='teacher'){
