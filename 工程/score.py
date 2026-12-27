@@ -1,6 +1,6 @@
 """《清水湾的风》 · 原创无歌词配乐，按成片秒数生成 48 kHz 立体声 WAV。
 
-python 工程/score.py 68.8 考据/过程截图/清水湾的风.wav
+python 工程/score.py 48.8 考据/过程截图/清水湾的风.wav
 """
 from argparse import ArgumentParser
 from functools import lru_cache
@@ -133,8 +133,12 @@ def bow(key, seconds, rng):
 
 def write_mix(duration, path):
     rng = np.random.default_rng(1944)
-    bars = min(26, max(16, round(duration/4)))
-    score = OPEN+[phrase for threshold,phrase in LIFT if bars>=threshold]+HOME
+    bars = min(26, max(12, round(duration/4)))
+    # Keep the cadence and a full bar per location for the shorter cut.
+    if bars<16:
+        score=OPEN[:bars-len(HOME)]+HOME
+    else:
+        score=OPEN+[phrase for threshold,phrase in LIFT if bars>=threshold]+HOME
     bar = duration/bars
     mix = np.zeros((int(np.ceil(SR*duration)),2),np.float64)
 

@@ -48,8 +48,9 @@ with sync_playwright() as pw:
    assert abs(meta[0]-(len(marks)*(FRAMES-LAP)+LAP)/FPS)<.05 and meta[1:]==[1920,1080]
    page.locator('#movie').evaluate('v=>v.pause()')
    assert page.locator('#chapter option').count()==len(marks)
-   page.locator('#chapter').select_option('10')
-   page.wait_for_function("()=>document.querySelector('#movie').currentTime>40.7")
+   plaza=next(i for i,c in enumerate(marks) if c['name']=='广场南缘')
+   page.locator('#chapter').select_option(str(plaza))
+   page.wait_for_function("start=>document.querySelector('#movie').currentTime>=start",arg=marks[plaza]['start'])
    page.locator('#here').click()
    sync()
    assert page.locator('#spot strong').inner_text()=='广场南缘'

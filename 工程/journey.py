@@ -42,7 +42,8 @@ shots=[
 # Warm side light on the east-facing walk. Illuminate the shaded west entrances from the SW.
 shots=[(name,29 if i in (15,16,21,22,25,26,27) else preset if preset in (29,30) else 1,*track)
        for i,(name,preset,*track) in enumerate(shots,1)]
-order=[1,19,2,3,4,5,7,6,8,10,14,9,28,24,20,29,11,12,13,27,25,15,26,16,22,23,21,17,18]
+# Keep the original Blender take numbers so the cut uses the clean source frames.
+order=[2,3,4,5,6,10,14,9,11,12,13,25]
 # Web destination per source shot (zero-based). Timing follows the actual edit.
 places=[0,9,17,40,12,27,20,22,3,31,28,36,35,29,33,34,24,10,44,41,46,42,48,43,32,45,6,21,41]
 def label(n):
@@ -51,7 +52,8 @@ def label(n):
             21:'蔷薇花墙',22:'学生公寓'}.get(n,shots[n-1][0])
 
 def chapters():
-    assert sorted(order)==list(range(1,len(shots)+1)) and len(places)==len(shots)
+    assert order and len(set(order))==len(order) and all(1<=n<=len(shots) for n in order)
+    assert len(places)==len(shots)
     items=[]
     for i,n in enumerate(order):
         shot=shots[n-1]
@@ -103,7 +105,7 @@ def install(scene,materials,sun):
         shot=shots[num-1]
         scene.frame_set(shot[1])
         first=film.frame_start+ix*FRAMES
-        name='镜头 %02d · '%(ix+1)+shot[0]
+        name='镜头 %02d · '%(ix+1)+label(num)
         cam=bpy.data.objects.new(name,bpy.data.cameras.new(name))
         film.collection.objects.link(cam)
         cam.data.lens=shot[2];cam.data.clip_start=.12;cam.data.clip_end=7000

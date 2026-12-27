@@ -4,7 +4,7 @@ import numpy as np
 from pathlib import Path
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from journey import shots,pose,FPS,FRAMES
+from journey import shots,pose,FPS,FRAMES,order,label
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 test='--proof' in args
 dest=Path(bpy.data.filepath).parent/'考据/过程截图'/('v10分镜' if test else 'v10影片')
@@ -65,13 +65,13 @@ def avenue_cycles():
     scene.cycles.adaptive_threshold=.036
     scene.cycles.use_denoising=True
 
-for n in [int(x) for x in args if x.isdecimal()] or range(1,len(shots)+1):
+for n in [int(x) for x in args if x.isdecimal()] or order:
     shot=shots[n-1]
     scene.frame_set(shot[1])
     nearby(shot)
     scene.render.engine='BLENDER_EEVEE'
     if n==4:avenue_cycles()
-    print('BEGIN',n,shot[0],scene.render.engine,flush=True)
+    print('BEGIN',n,label(n),scene.render.engine,flush=True)
     for lamp in scene.objects:
         if lamp.type!='LIGHT' or lamp.data.type=='SUN':continue
         lamp.hide_render=not (('弘毅楼' in lamp.name and n==8) or ('旗面' in lamp.name and n in (9,14)) or ('外廊' in lamp.name and n in (4,5,7,10,17)))
@@ -89,4 +89,4 @@ for n in [int(x) for x in args if x.isdecimal()] or range(1,len(shots)+1):
         cam.rotation_euler=(Vector(aim)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
         scene.render.filepath=str(output)
         bpy.ops.render.render(write_still=True)
-    print('SHOT',n,shot[0],round(time.time()-t,1),flush=True)
+    print('SHOT',n,label(n),round(time.time()-t,1),flush=True)
