@@ -61,6 +61,13 @@ forecourt=Polygon(avenue['forecourt'])
 # Frame the stair openings with planting on the dormitory side.
 slope=Polygon([plan['233C'][-1],avenue_point(74.88,24),avenue_point(171.9,24)]+plan['231A'][6:-1])
 stairs=Polygon(plan['232A']+plan['232B'][::-1])
+# The open ends of 2343 and 227D border planted banks, not concrete slopes.
+# Leave the two dormitory approaches and the cross-path at the top unobstructed.
+dorm_bank=Polygon([(42,-74), (60,-101.6), *plan['2343'][:2],
+                   (62.35,-73.2),(56.95,-71.93),(53.2,-73.6)])
+dorm_upper=Polygon([(43,-68.7),(46,-55),(52.4,-48.3),plan['227D'][1],
+                    plan['227D'][0],(58,-68.1),(51.5,-69),(45.6,-69.3)])
+grass=unary_union([grass,dorm_bank,dorm_upper]).difference(obstacles.buffer(.75))
 # Close the open edge of the planted corner opposite the dining hall.
 dining=Polygon([avenue_point(197,14.1)]+plan['2320'][1:]+[avenue_point(197,17)])
 grass=unary_union([grass,slope,dining]).difference(unary_union([main,forecourt,stairs]).buffer(.025)).union(beds)

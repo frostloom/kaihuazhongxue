@@ -20,11 +20,20 @@ export const panorama=load(panoramaSrc),texturesReady=Promise.all(reads)
 panorama.colorSpace=T.SRGBColorSpace
 // Keep the reflected panorama aligned with the visible sky in every season.
 export const sunDirection={value:new T.Vector3(0,1,0)}
+// Derivatives across the longitude seam must use the short way around.
+export const panoramaLookup=`
+ vec3 panoramaAt(sampler2D photo,vec2 uv){
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=round(dx.x);dy.x-=round(dy.x);
+  return textureGrad(photo,uv,dx,dy).rgb;
+ }
+`
 export const skyLookup=`
+ ${panoramaLookup}
  uniform vec3 daylight;
  vec3 sampleSky(vec3 r){
   vec2 uv=vec2(.596+(atan(r.z,r.x)-atan(daylight.z,daylight.x))*.159155,.5+asin(clamp(r.y,-1.,1.))*.31831);
-  return texture2D(skyTex,uv).rgb;
+  return panoramaAt(skyTex,uv);
  }
 `
 // Coordinates are in metres, including the compass bearing of the school avenue.
@@ -110,6 +119,8 @@ const surface={
  grass:`
  vec3 l=texture2D(lawn,wp.xz*.47).rgb;
  vec3 b=texture2D(aerial,wp.zx/24.).rgb;
+   float patchTone=texture2D(aerial,wp.zx/6.5+wp.xz*.063).g;
+   diffuseColor.rgb*=mix(vec3(.48,.58,.37),vec3(1.06,.98,.77),smoothstep(.16,.79,patchTone));
  diffuseColor.rgb*=clamp((l.g*2.6-.29)*(.46+b.g*1.26),.21,1.62);
  diffuseColor.rgb+=vec3(.055,.012,0.)*max(0.,l.r-l.g);
  `,
@@ -123,8 +134,10 @@ const surface={
  `,
  clipped:`
  vec2 uv=vec2(dot(wp.xz,vec2(.499,.866))+.81*wp.y,dot(wp.xz,vec2(.866,-.499))+wp.y*1.19);
- float m=texture2D(lawn,uv*1.64).g;
- float gaps=texture2D(aerial,uv*.84).r;
+   vec2 drift=texture2D(aerial,wp.xz*.53).rg-.45;
+   float m=texture2D(lawn,uv*1.64+.32*drift).g;
+   float gaps=texture2D(aerial,uv*.84+.46*drift).r;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.112,.153,.041),.46*smoothstep(.66,.75,wp.y));
  diffuseColor.rgb*=clamp((m*3.16-.65)*(.28+gaps*2.34),.23,2.39)*(.6+smoothstep(.08,.91,wp.y)*.72);
  `,
  hedge:`
@@ -209,8 +222,13 @@ export function surfaceMaterial(key,ambientMap,frost){
    diffuseColor.rgb*=.962+grain*.076;
    `+surface[kind]+(['solid','paving','grass'].includes(kind)?`
    vec2 uvAO=vec2(.5)+vec2(wp.x,-wp.z)/640.;
-   float ao=texture2D(aoMap,uvAO).r;
-   diffuseColor.rgb*=mix(1.,ao,smoothstep(0.,1.,1.-abs(wp.y)*.17)*.91);`:''))
+   vec3 ground=texture2D(aoMap,uvAO).rgb;
+   ${kind==='grass'?`
+   float farCover=smoothstep(32.,76.,distance(cameraPosition,wp))*(1.-frost);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.61,.43),ground.g*farCover);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.67,.22),ground.b*farCover*.48);
+   `:''}
+   diffuseColor.rgb*=mix(1.,ground.r,smoothstep(0.,1.,1.-abs(wp.y)*.17)*.91);`:''))
   if(kind==='paving')s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
    // Limit glints to directly sunlit pieces of the paver. The darker soaked
    // grain and broad reflection of the sky remain visible in partial shade.

@@ -38,6 +38,54 @@ with sync_playwright() as pw:
   elif arg.startswith('#'):page.locator(arg).click()
   elif arg=='small':page.set_viewport_size({'width':960,'height':600})
   elif arg=='mobile':page.set_viewport_size({'width':390,'height':844})
+  elif arg=='cinema':
+   from journey import FRAMES,LAP,FPS,chapters
+   marks=chapters()
+   page.locator('#film').click()
+   page.wait_for_function("()=>document.querySelector('#movie').currentTime>.15",timeout=20000)
+   meta=page.locator('#movie').evaluate('v=>[v.duration,v.videoWidth,v.videoHeight]')
+   log('Playing',meta)
+   assert abs(meta[0]-(len(marks)*(FRAMES-LAP)+LAP)/FPS)<.05 and meta[1:]==[1920,1080]
+   page.locator('#movie').evaluate('v=>v.pause()')
+   assert page.locator('#chapter option').count()==len(marks)
+   page.locator('#chapter').select_option('10')
+   page.wait_for_function("()=>document.querySelector('#movie').currentTime>40.7")
+   page.locator('#here').click()
+   sync()
+   assert page.locator('#spot strong').inner_text()=='广场南缘'
+   assert page.locator('#movie').evaluate('v=>v.paused')
+   x,z,y=page.evaluate('window.__pos()')
+   assert -54<x<-45 and -36<y<-33 and 1.45<z<2.8,(x,z,y)
+   page.locator('#film').click()
+   page.keyboard.press('Escape')
+   page.wait_for_selector('#cinema',state='hidden')
+   log('Film to campus',page.evaluate('window.__pos()'))
+  elif arg=='chapters':
+   from journey import chapters
+   for i,cut in enumerate(chapters()):
+    page.locator('#film').click()
+    page.wait_for_function("()=>!document.querySelector('#chapter').disabled")
+    movie=page.locator('#movie')
+    movie.evaluate('v=>v.pause()')
+    page.locator('#chapter').select_option(str(i))
+    page.wait_for_function("()=>{let v=document.querySelector('#movie');return !v.seeking&&v.readyState>=2}")
+    frame=int(movie.evaluate('v=>v.currentTime')*cut['fps'])-cut['first']
+    assert 0<=frame<len(cut['track']),(i,frame)
+    page.locator('#here').click()
+    sync()
+    x,z,y=page.evaluate('window.__pos()')
+    assert max(abs(a-b) for a,b in zip((x,y,z),cut['track'][frame][0]))<.015,(i,frame,x,y,z)
+    assert page.locator('#places button.on b').text_content()==str(cut['place']+1).zfill(2)
+    log('Chapter',i+1,cut['name'],x,y,z)
+  elif arg=='coverage':
+   labels=page.locator('#places button').all_text_contents()
+   assert len(labels)==49 and len(set(labels))==49
+   for i in range(len(labels)):
+    go(i)
+    sync()
+    assert page.locator('#places button.on b').text_content()==str(i+1).zfill(2)
+    assert page.locator('#spot strong').inner_text() in labels[i]
+    log('View',i+1,page.locator('#spot strong').inner_text(),page.evaluate('window.__pos()'))
   elif arg=='climb':
    page.evaluate("""()=>new Promise(resolve=>{
     let prev=performance.now(),distance=0

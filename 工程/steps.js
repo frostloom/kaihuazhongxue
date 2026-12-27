@@ -1,7 +1,7 @@
-import {box,face,group,rod,tint,beam} from './mesh.js'
+import {box,face,group,tint,beam} from './mesh.js'
 import {approaches} from './approachPlan.js'
 
-const granite=0xd4cab8,lip=0xb1a99a,trim=0x696a64,wall=0xe1dfd1,iron=0x3e525d
+const granite=0xd4cab8,lip=0xb1a99a,trim=0x696a64,wall=0xe1dfd1
 
 // Swept section with plumb ends. Adjacent flights share the same landing elevations.
 function strip(a,b,r1,r2,z1,z2,w,h,c){
@@ -18,9 +18,9 @@ function strip(a,b,r1,r2,z1,z2,w,h,c){
 function stoneFlight(f,index){
  const {label,at,segments,rise,width,edge,fill}=f
  group(label)
- const half=width/2,solid=edge==='wall'||edge==='double'
+ const half=width/2,solid=edge==='wall'
  const prev=approaches[index-1],next=approaches[index+1]
- const joins=(a,b)=>(edge==='stone'||edge==='curb')&&a?.label===label&&b?.label===label&&
+ const joins=(a,b)=>edge==='curb'&&a?.label===label&&b?.label===label&&
   Math.abs(a.station(b.x,b.y)-a.length)<1&&Math.abs(a.offset(b.x,b.y))<1
  for(const seg of segments){
   const {start,end,r,z,step}=seg,top=z+r*rise
@@ -51,7 +51,7 @@ function stoneFlight(f,index){
    for(let i=0;i<r;i++){
     const s=start+step*i,h=z+rise*(i+1)
     face([at(s,half,h-.3),at(s,-half,h-.3),at(s,-half,h),at(s,half,h)],lip)
-    if(label==='文馨居 · 南侧支路'){
+    if(label.startsWith('文馨居')){
      // The upper flight is seen from below. Give each stone tread a projecting
      // lip and a recessed joint so the risers remain readable from the avenue.
      box(...at(s-.007,0,h-.019),.041,width-.012,.036,0xd6cdbd,f.angle)
@@ -76,36 +76,9 @@ function stoneFlight(f,index){
   }
   if(edge==='open')continue
   for(let side of [-1,1]){
-   const d=side*(half+.085),head=solid?1.02:edge==='curb'?.04:.15
+   const d=side*(half+.085),head=solid?1.02:.04
    strip(a,b,d,d,z+head,top+head,.176,head+(fill?.7:.36),wall)
    strip(a,b,d,d,z+head+.035,top+head+.035,.20,.043,lip)
-   if(edge==='stone'&&(r||start>0&&end<f.length)){
-    // Carry the rail across intermediate landings, leaving the entry and turns clear.
-    const n=Math.ceil((end-start)/.99),pitch=(end-start)/n
-    const bars=Math.max(1,Math.round(pitch/.105))
-    for(let j=0;j<=n;j++){
-     const s=start+j*pitch,h=z+(top-z)*j/n
-     if(j<n||end===f.length||end===segments.at(-1).start){
-      box(...at(s,d,h+.631),.057,.057,.931,iron,f.angle)
-      box(...at(s,d,h+.207),.088,.088,.067,0x2e414e,f.angle)
-     }
-     if(j===n)break
-     for(let k=1;k<bars;k++){
-      const t=k/bars
-      box(...at(s+pitch*t,d,h+.6+(top-z)*t/n),.017,.022,.68,iron,f.angle)
-     }
-    }
-    for(let h of [.26,.94])strip(a,b,d,d,z+h+.017,top+h+.017,.047,.034,iron)
-    rod(a(d,z+1.1),b(d,top+1.1),.036,0x2e414e,8)
-   }
-  }
-  if(edge==='double'){
-   strip(a,b,0,0,z+.135,top+.135,.098,.36,wall)
-   rod(a(0,z+1.04),b(0,top+1.04),.039,iron,8)
-   for(let j=0;j<(end-start)/.942;j++){
-    const s=start+.942*j,h=z+(top-z)*(s-start)/(end-start)
-    rod(at(s,0,h+.085),at(s,0,h+1.04),.022,iron,6)
-   }
   }
  }
 }

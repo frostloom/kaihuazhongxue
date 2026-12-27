@@ -5,12 +5,12 @@ from functools import lru_cache
 import cv2
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
-from journey import FRAMES,FPS,LAP,shots,order
+from journey import FRAMES,FPS,LAP,shots,order,chapters,label as shot_label
 from score import write_mix
 
 ROOT=Path(__file__).resolve().parents[1]
 work=ROOT/'考据/过程截图'
-src=work/'v9影片'
+src=work/'v10影片'
 dest=ROOT/'开化中学·清水湾的风.mp4'
 ffmpeg=os.getenv('FFMPEG') or shutil.which('ffmpeg')
 if not ffmpeg:
@@ -45,7 +45,7 @@ def caption(n):
     gold=(246,209,136,255)
     if n==1 or n==18:
         label='浙江省开化中学' if n==1 else '崇理尚文　厚德砺学'
-        sub='KAIHUA HIGH SCHOOL' if n==1 else '浙江省开化中学    /    清水湾的风'
+        sub='清水湾的风    ·    金秋' if n==1 else '浙江省开化中学    /    清水湾的风'
         f=ImageFont.truetype(book,206 if n==1 else 165)
         small=ImageFont.truetype(sans,42)
         width=spaced_width(f,label,26)
@@ -54,7 +54,7 @@ def caption(n):
         text(d,sub,W-spaced_width(small,sub,12)/2,355,small,12,white)
         y=413
     else:
-        label={3:'孔子像',5:'致远楼',6:'二层外廊',9:'崇文馆',10:'笃志楼北梯',11:'田径场',12:'游泳池',13:'大道布告栏',16:'文馨居',19:'校前广场',20:'室外篮球场',21:'蔷薇花墙',22:'学生公寓'}.get(n,shots[n-1][0])
+        label=shot_label(n)
         f=ImageFont.truetype(book,113)
         d.line((198,214,198,310),fill=gold,width=6)
         text(d,label,241,261,f,10,white)
@@ -87,13 +87,23 @@ def main():
     for n in order:
         assert all((src/('%02d_%03d.jpg'%(n,i))).is_file() for i in range(FRAMES)),n
     write_mix(count/FPS,audio)
+    # Also expose the same chapter marks in players that support MP4 navigation.
+    marks=chapters()
+    lines=[';FFMETADATA1']
+    for i,ch in enumerate(marks):
+        end=marks[i+1]['start'] if i+1<len(marks) else count/FPS
+        lines.extend(['[CHAPTER]','TIMEBASE=1/1000','START='+str(round(ch['start']*1000)),
+                      'END='+str(round(end*1000)),'title='+ch['name']])
+    index=work/'金秋章节.txt'
+    index.write_text('\n'.join(lines)+'\n',encoding='utf8',newline='\n')
     out=work/'film_master.mp4'
     cmd=[ffmpeg,'-hide_banner','-loglevel','error','-y','-f','rawvideo','-pixel_format','bgr24',
          '-video_size','1920x1080','-framerate',str(FPS),'-i','-','-i',str(audio),
+         '-f','ffmetadata','-i',str(index),'-map','0:v','-map','1:a','-map_chapters','2',
          '-vf','eq=contrast=1.035:saturation=1.05:brightness=0.003,scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
-         '-c:v','libx264','-preset','medium','-threads','8','-crf','17','-maxrate','8050k','-bufsize','12M',
+         '-c:v','libx264','-preset','medium','-threads','8','-crf','17','-maxrate','6510k','-bufsize','10M',
          '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k',
-         '-movflags','+faststart','-metadata','title=清水湾的风 · 浙江省开化中学',str(out)]
+         '-movflags','+faststart','-metadata','title=清水湾的风 · 金秋 · 浙江省开化中学',str(out)]
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as encoder:
         for t in range(count):
             k=min(t//(FRAMES-LAP),len(order)-1)

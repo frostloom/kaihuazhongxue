@@ -30,6 +30,7 @@ scene.render.resolution_percentage = 100
 scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 bpy.context.preferences.filepaths.save_version = 0
+bpy.context.preferences.filepaths.file_preview_type = 'NONE'
 
 def data(i):
     a = doc['accessors'][i]
@@ -84,6 +85,7 @@ def material(role, name):
              'pine':'松叶','maple':'枫叶','bloom':'花木','goldleaf':'金黄树冠'}
     names.update({'window':'蓝灰色玻璃','terrazzo':'走廊水磨石','pool':'泳池水面','track':'塑胶跑道','turf':'人造草坪','hallLight':'报告厅灯具','hallScreen':'舞台投影幕','classLight':'教室灯具','insidePane':'教室日光窗','desks':'桌椅木饰面'})
     names.update({'fallen':'银杏落叶','verge':'沿阶草','rainWater':'浅水倒影','wetStone':'雨后石面','hardcourt':'篮球场弹性面层'})
+    names['floret']='草花 · 花瓣与花蕊'
     label = names.get(role, '山林' if role.startswith('forest') else '矮灌木')
     m = materials[role] = bpy.data.materials.new(label)
     m.use_nodes = True
@@ -96,7 +98,7 @@ def material(role, name):
     nt.links.new(col.outputs['Color'], bs.inputs['Base Color'])
     bs.inputs['Metallic'].default_value = {'bronze':.72, 'gold':.83}.get(role,0)
     bs.inputs['Roughness'].default_value = {'bronze':.37, 'gold':.31,'river':.19,'statue':.57}.get(role,.78)
-    if '叶簇' in name or role=='verge':
+    if '叶簇' in name or role in ('verge','floret'):
         # Back lighting through the foliage.
         translucent=nt.nodes.new('ShaderNodeBsdfTranslucent')
         translucent.location=(30,-240)

@@ -1,5 +1,5 @@
 import {group,copy,face,slab,beam,tube,rod,box,add,mix,tint,pi,sin,cos,abs,max,hypot,atan2,round,unit,sub,cross} from './mesh.js'
-import {ground} from './height.js'
+import {ground,libraryCurve as curve,libraryRamp} from './height.js'
 
 // 图书馆一、二层平面及东立面；t 由北向南，r 从崇化广场向馆内增大。
 const P=(t,r)=>[-75.6-r*cos(t),-3.25-r*sin(t)]
@@ -26,12 +26,6 @@ function slope(a,b,r,s,w,z,v,h,c,top=c){
 
 function steps(){
  group('崇文馆 · 广场弧形石阶与坡道')
- // 平面 270D5、270D8、270CD 的外缘由三段圆弧组成。
- const curve=t=>{
-  const [x,y,c,branch]=t<.1446?[53.6618,-1.3921,-2671.19593,-1]:t<.5171?[19.3636,11.4729,-.4587,1]:[3.7425,1.4228,1668.68034,1]
-  const p=x*cos(t)+y*sin(t)
-  return p+branch*Math.sqrt(max(0,p*p+c))
- }
  band(-.28,.868,curve,49,-.52,floor,0x987d70,0xc1aa98,96)
  for(let j=0;j<6;j++){
   const z=floor-(5-j)*.15,r=t=>curve(t)-(6-j)*.3
@@ -44,7 +38,7 @@ function steps(){
   }
  }
  // 1:12 南坡道中部带缓冲平台。
- for(const [a,b,z,v] of [[.868,.998,floor,.30],[.998,1.027,.3,.3],[1.027,1.137,.3,-.105]]){
+ for(const [a,b,z,v] of libraryRamp){
   const n=Math.ceil((b-a)*43)
   for(let i=0;i<n;i++){
    const t=a+(b-a)*i/n,u=a+(b-a)*(i+1)/n,r=44.5-2.5*(t-.868),s=44.5-2.5*(u-.868)

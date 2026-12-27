@@ -2,7 +2,7 @@ import {stairLevel,world as P,local,threshold} from './stairPlan.js'
 import {southLevel} from './gatePlan.js'
 import {wetSurface} from './rain.js'
 import {daylight} from './light.js'
-import {surfaceMaterial,panorama,texturesReady,sunDirection} from './surface.js'
+import {surfaceMaterial,panorama,panoramaLookup,texturesReady,sunDirection} from './surface.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {canopy,shadeMap,grove} from './foliage.js'
@@ -78,6 +78,7 @@ function roomFloor(x,y){
 function eyeBase(x,y,previous){if(inGym(x,y)||gymDoor(x,y))return .76;return rooms.some(R=>R.contains(x,y)||R.inDoor(x,y))||hall.contains(x,y)||hall.inDoor(x,y)?0:approach(x,y,previous)}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const icons={
+ play:'M6 4.5a1 1 0 0 1 1.5-.86l12 7.5a1 1 0 0 1 0 1.72l-12 7.5a1 1 0 0 1-1.5-.86z',
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
  fly:'M3 11L21 3L14 21L11 13Z M11 13L21 3',
  walk:'M13 6a2 2 0 1 1 .01-4A2 2 0 0 1 13 6zM5 13l2-4 5-2 4 5 4 .6M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2',
@@ -120,6 +121,7 @@ const sky=new T.Mesh(new T.SphereGeometry(2820,48,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:panorama},top:{value:new T.Color()},base:{value:new T.Color()},light:sunDirection},
  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 ray; uniform vec3 base,top,light;uniform sampler2D skyPhoto;
+ ${panoramaLookup}
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*41375.5453);}
  float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
  void main(){vec3 d=normalize(ray);float t=clamp(d.y,0.,1.);
@@ -127,7 +129,7 @@ const sky=new T.Mesh(new T.SphereGeometry(2820,48,20),new T.ShaderMaterial({
  vec2 uv=d.xz/(.02+t)*2.;float f=noise(uv)*.56+noise(uv*2.36)*.26+noise(uv*5.1)*.13+noise(uv*11.)*.05;
  col=mix(col,vec3(1.,.992,.975),smoothstep(.51,.78,f)*smoothstep(.025,.22,t)*.85);
  vec2 polar=vec2(.596+(atan(d.z,d.x)-atan(light.z,light.x))*.159155,.5+asin(t)*.31831);
- vec3 photo=texture2D(skyPhoto,polar).rgb;
+ vec3 photo=panoramaAt(skyPhoto,polar);
  col=mix(col,photo*1.19,smoothstep(.0,.24,t)*.76);
  float s=max(dot(d,light),0.);col+=vec3(1.,.83,.56)*(.32*pow(s,10.)+.86*pow(s,248.)+5.7*pow(s,11520.));
  gl_FragColor=vec4(col,1.);
@@ -137,7 +139,25 @@ scene.add(sky)
 let ambientMap
 const frost={value:0}
 const materials={},clickable=[],treeGroups=[],roseGroups=[]
-const litter=[],borders=[]
+const litter=[],groundTiles=[]
+// Tile Blender's plants so distant grass is culled in every reflection and shadow pass.
+function groundCover(g,m,role,nodes,name){
+ const cells=new Map(),matrix=new T.Matrix4(),pos=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3()
+ m.side=T.DoubleSide
+ for(const node of nodes){
+  const [x,,z]=node.translation,key=Math.floor(x/24)*100+Math.floor(z/24)
+  if(!cells.has(key))cells.set(key,[])
+  cells.get(key).push(node)
+ }
+ for(const list of cells.values()){
+  const tile=new T.InstancedMesh(g,m,list.length)
+  list.forEach((n,j)=>tile.setMatrixAt(j,matrix.compose(pos.fromArray(n.translation),rot.fromArray(n.rotation),scale.fromArray(n.scale))))
+  tile.computeBoundingSphere()
+  tile.receiveShadow=true;tile.castShadow=!low;tile.name=name
+  groundTiles.push({tile,flower:role==='floret'})
+  scene.add(tile)
+ }
+}
 const tintPal={
  ginkgo:[0xa1bd54,0x719544,0xffc636,0x856c47],
  camphor:[0x58854b,0x42633e,0x586d43,0x4d7265],
@@ -162,6 +182,7 @@ function material(key){
 function openModel(buffer){
  const view=new DataView(buffer),N=view.getUint32(12,true),start=28+N
  const gl=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,N)))
+ setupFilm(gl.asset.extras.chapters)
  ambientMap=shadeMap(gl)
  const objects=gl.meshes.map(()=>[])
  for(const node of gl.nodes)if(node.mesh!==undefined)objects[node.mesh].push(node)
@@ -178,6 +199,7 @@ function openModel(buffer){
   let p=mesh.primitives[0],a=p.attributes,g=new T.BufferGeometry()
   g.setAttribute('position',attr(a.POSITION));g.setAttribute('color',attr(a.COLOR_0));g.setAttribute('normal',attr(a.NORMAL));g.setIndex(attr(p.indices))
   let role=gl.materials[p.material].name,m=material(role),o
+  if(role==='verge'||role==='floret')return groundCover(g,m,role,objects[i],mesh.name)
   if(role==='rainWater'||role==='wetStone'){
    o=wetSurface(g,role==='rainWater'&&renderer.extensions.has('EXT_color_buffer_float'),low)
    waterMeshes.push(o);scene.add(o);return
@@ -198,14 +220,13 @@ function openModel(buffer){
   if(role in originals&&!role.startsWith('forest')&&!role.startsWith('hedge'))canopy(o)
   if(role.startsWith('forest')||(low&&role.startsWith('hedge')))grove(o)
   else if(role.startsWith('hedge'))o.material.side=T.DoubleSide
-  if(role==='fallen'||role==='verge'){
+  if(role==='fallen'){
    o.material.side=T.DoubleSide
-   if(role==='fallen')litter.push(o)
-   else borders.push(o)
+   litter.push(o)
   }
   o.name=mesh.name
   if(o.name.startsWith('月季 · 花冠'))roseGroups.push(o)
-  o.castShadow=(!low&&role==='verge')||['solid','bronze','granite','statue','gilding','rock','window','terrazzo','clipped','desks'].includes(role)||(role==='context'&&/住宅|教学与生活区/.test(o.name))||role==='wood'||(role in originals&&!role.startsWith('forest'))
+  o.castShadow=['solid','bronze','granite','statue','gilding','rock','window','terrazzo','clipped','desks'].includes(role)||(role==='context'&&/住宅|教学与生活区/.test(o.name))||role==='wood'||(role in originals&&!role.startsWith('forest'))
   o.receiveShadow=role!=='mountain'&&role!=='river'&&!role.startsWith('forest')
   
   const attraction=/月季|蔷薇|宣传栏|布告栏|羽毛球场|乒乓球台|移动篮球架|室外篮球场|学生公寓 · 南阳台/.test(o.name)
@@ -226,6 +247,7 @@ dust.material.onBeforeCompile=s=>{
 dust.frustumCulled=false;scene.add(dust)
 let season=0,weatherClock=0
 const seasonButtons=$$('footer button')
+const afternoon=new Set([6,7,32,33,34,42,45,46,48])
 function setSeason(i){
  season=i;frost.value=i===3?1:0
  seasonButtons.forEach((b,k)=>{b.classList.toggle('on',i===k);b.setAttribute('aria-pressed',k===i)})
@@ -239,12 +261,13 @@ function setSeason(i){
  for(let o of treeGroups)o.visible=i!==3
  for(let o of roseGroups)o.visible=i!==3&&(!o.name.startsWith('月季 · 花冠 · 春')||i===0)
  for(const leaf of litter)leaf.visible=i===2
- for(const border of borders)border.material.color.setHex([0xeaffdf,0xc8f3cc,0xffe7b8,0xc3b997][i])
+ materials.verge.color.setHex([0xeaffdf,0xc8f3cc,0xffefcf,0xc3b997][i])
  let key=sky.material.uniforms
  key.top.value.setHex([0x5cabe6,0x398ed2,0x639bca,0x8faec9][i]);key.base.value.setHex([0xe6f1f2,0xdaf0f4,0xd9e4e8,0xf0f5fa][i])
  scene.fog.color.copy(key.base.value)
  sun.color.setHex([0xfff4df,0xfffbe8,0xffe3b9,0xf6faff][i])
  sunVector.set(...[[316,335,112],[225,429,165],[354,292,73],[259,249,204]][i])
+ if(i===2&&afternoon.has(selected))sunVector.set(-207,316,244)
  if(selected===40&&i!==3)sunVector.set(-177,72,-245)
  key.light.value.copy(sunVector).normalize()
  sun.position.copy(sun.target.position).add(sunVector)
@@ -307,7 +330,7 @@ const places=[
  ['报告厅','崇文馆 · 会议厅',[-122.8,-35.19,6.85],[-146.83,-51.46,4.0],[-122.803,-35.142],[-146.83,-51.46,2.46]],
  ['二楼走廊','集成楼 · 教室外侧',P(41,-14.1,6.42),P(70,-13.8,6.25),P(41,-14.1,6.42),P(70,-13.8,6.25)],
  ['绿茵场边','风雨馆 · 主看台',[96,179,2.87],[21,141,4.2],[96,179],[21,141,4.2]],
- ['广场长阶','崇化广场',[-46,-33.3,1.18],[-85,-33.5,1.82],[-46,-33.3],[-61,-20,1.82]],
+ ['广场南缘','崇文馆前',[-46,-33.3,1.78],[-85,-33.5,1.82],[-46,-33.3],[-61,-20,1.82]],
  ['校前广场','树池 · 状元亭',[94,-245.3,2.14],[78.04,-229.89,1.02],[91,-240],[76,-228,1.3]],
  ['C 栋北梯','笃志楼 · 崇化广场',P(177,-6,2.3),P(161,-13.1,3.16),P(170.6,-13.1,1.76),P(155,-13.1,5.8)],
  ['食堂西梯','思源楼 · 西门',[28,7,2.2],[43,19,3.28],[39.15,10.4],[39.15,23,5.25]],
@@ -380,7 +403,8 @@ window.__walkAt=(x,y,a)=>{tween=null;walking=true;controls.enabled=false;camera.
 window.__pos=()=>{const p=camera.position;return [+p.x.toFixed(2),+p.y.toFixed(2),+(-p.z).toFixed(2)]}
 function go(i,immediate=false){
  setImmersive(false)
- const relight=selected===40||i===40
+ const relight=selected===40||i===40||filmLight||afternoon.has(selected)!==afternoon.has(i)
+ filmLight=false
  selected=i
  if(relight)setSeason(season)
  placesUI.hidden=true;$('#menu').classList.remove('on')
@@ -408,8 +432,9 @@ function go(i,immediate=false){
  }else tween={from:camera.position.clone(),start:controls.target.clone(),pos,target,t:performance.now(),lift:Math.min(90,camera.position.distanceTo(pos)*.26)}
  viewText();dirty=true
 }
+import {onCourt,courtLevel} from './courtPlan.js'
 function approach(x,y,previous){
- if(x< -107&&((x> -196.54&&y>40.17&&y<73.34)||(x> -179.06&&y>=73.34&&y<103.4)||(x> -156.54&&y>=103.4&&y<133.55)))return .8
+ if(onCourt(x,y))return courtLevel
  if(x> -38&&x<21&&y>.391*x+250.44)return threshold(x,y)
  if(x>52&&x<72&&y> -241.6&&y< -231.5)return .065
  const entrance=southLevel(x,y)
@@ -566,7 +591,7 @@ canvas.addEventListener('pointerup',e=>{
  else if(/羽毛/.test(s))go(38)
  else if(/风雨馆.*篮球/.test(s))go(37)
  else if(/布告栏|宣传栏/.test(s)&&hit.point.z<40)go(35)
- else if(s.includes('东南长阶梯'))go(29)
+ else if(s.includes('东南铺装带'))go(29)
  else if(s.includes('树池坐凳'))go(30)
  else if(s.includes('崇文馆')&&s.includes('副梯'))go(21)
  else if(/玻璃门厅|图书馆/.test(s))go(21)
@@ -586,6 +611,7 @@ for(let b of $$('#pad button,#alt button')){
  b.onpointerup=b.onlostpointercapture=()=>activeKeys.delete(b.dataset.key)
 }
 window.addEventListener('keydown',e=>{
+ if(cinema.open)return
  if(e.code==='Escape'){
   if(e.repeat)return
   if(immersive){setImmersive(false);return}
@@ -601,6 +627,57 @@ window.addEventListener('keyup',e=>activeKeys.delete(e.code))
 window.addEventListener('blur',()=>activeKeys.clear())
 $('#menu').onclick=()=>{$('#menu').classList.toggle('on',placesUI.hidden);placesUI.hidden=!placesUI.hidden}
 $('#home').onclick=()=>go(0)
+const cinema=$('#cinema'),movie=$('#movie'),chapter=$('#chapter')
+let filmLight=false
+function setupFilm(chapters){
+ const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+ chapters.forEach(({name,start},i)=>chapter.add(new Option(stamp(start)+'　'+name,i)))
+ const current=()=>chapters.findLastIndex(c=>c.start<=movie.currentTime)
+ $('#film').onclick=()=>{
+  activeKeys.clear();placesUI.hidden=true;$('#menu').classList.remove('on')
+  cinema.showModal()
+  if(!movie.src){
+   const shortcut=decodeURIComponent(location.pathname).endsWith('/开化中学.html')
+   movie.src=(shortcut?'开化中学重建/':'')+'开化中学·清水湾的风.mp4'
+  }
+  movie.play().catch(()=>{}) // Native controls remain available if autoplay is disallowed.
+ }
+ movie.onerror=()=>{movie.hidden=true;$('#missing').hidden=false;chapter.disabled=$('#here').disabled=true}
+ movie.onloadedmetadata=()=>{chapter.disabled=$('#here').disabled=false}
+ chapter.disabled=$('#here').disabled=true
+ $('#localFilm').onchange=e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  if(movie.src.startsWith('blob:'))URL.revokeObjectURL(movie.src)
+  movie.src=URL.createObjectURL(file)
+  movie.hidden=false;$('#missing').hidden=true
+  movie.play().catch(()=>{})
+ }
+ movie.ontimeupdate=()=>{if(document.activeElement!==chapter)chapter.selectedIndex=current()}
+ chapter.onblur=()=>{chapter.selectedIndex=current()}
+ chapter.onchange=()=>{
+  const i=chapter.selectedIndex
+  movie.currentTime=chapters[i].start+(i ? .42 : 0)
+  movie.focus()
+ }
+ $('#here').onclick=()=>{
+  movie.pause()
+  const {place,track,lens,first,fps,sun:light}=chapters[current()]
+  const frame=T.MathUtils.clamp(Math.floor(movie.currentTime*fps)-first,0,track.length-1)
+  const [eye,aim]=track[frame]
+  cinema.close();go(place,true);setSeason(2)
+  camera.position.copy(V(...eye));controls.target.copy(V(...aim))
+  // Blender uses a 36 mm gate. Retain the vertical field in wider windows.
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(18/(lens*T.MathUtils.clamp(camera.aspect,1,16/9))))
+  camera.updateProjectionMatrix();controls.update()
+  sunVector.copy(V(...light)).setLength(450)
+  sky.material.uniforms.light.value.copy(sunVector).normalize()
+  sun.position.copy(sun.target.position).add(sunVector)
+  filmLight=true;renderer.shadowMap.needsUpdate=true;dirty=true
+ }
+ $('#return').onclick=()=>cinema.close()
+ cinema.onclose=()=>{movie.pause();dirty=true}
+}
 $('#walk').onclick=toggleWalk
 $('#fly').onclick=toggleFlight
 $('#lab').onclick=()=>{labels=!labels;$('#lab').classList.toggle('on',labels);dirty=true}
@@ -623,6 +700,7 @@ window.addEventListener('resize',()=>{
 })
 function animate(now){
  requestAnimationFrame(animate)
+ if(cinema.open){prevTime=now;return}
  let dt=Math.min(.12,(now-prevTime)/1000)
  prevTime=now
  if(walking)step(dt)
@@ -673,6 +751,10 @@ function animate(now){
  if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
  scene.fog.density=walking&&!flying?.00126:Math.min(.00039,.33/Math.max(1,camera.position.y))+Math.min(.00079,Math.max(0,(241-camera.position.y)*.0000042))
  sky.position.copy(camera.position)
+ for(const {tile,flower} of groundTiles){
+  const sphere=tile.boundingSphere
+  tile.visible=!(flower&&season===3)&&sphere.center.distanceTo(p0)<sphere.radius+(low?36:68)
+ }
  for(const water of waterMeshes)water.visible=season!==3&&p0.y<64&&!inHall&&!sportsInside&&!room&&!(low&&tween)
  shadowFocus();draw(scene,camera,low,sunVector)
  updateOverlay();dirty=false
@@ -684,7 +766,7 @@ async function boot(){
  const bytes=new Uint8Array(data.length)
  for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
  const glb=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- await texturesReady;openModel(glb);setSeason(2);go(9,true)
+ await texturesReady;openModel(glb);setSeason(2);go(1,true)
  requestAnimationFrame(animate)
 }
 boot().catch(e=>{$('#load').textContent='打开失败，请使用新版 Edge 或 Chrome';console.error(e)})

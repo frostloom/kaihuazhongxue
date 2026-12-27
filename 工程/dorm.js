@@ -100,6 +100,39 @@ export function dormEnd(o,{L,A,Y,P,B,Q},word){
  return true
 }
 
+// 1号南、2号南、2号北. A raised stair head at the east end and four
+// square openings per floor on the closed return of the north corridor.
+export function dormCore(o,{L,X,Y,B,Q}){
+ const roof=o.elev+o.h
+ if(X>.99&&L>3.38&&L<3.65&&['d1','d2','d3'].includes(o.id)){
+  B(L-4.28,-3.43,roof+1.46,8.56,6.86,3.08,finish)
+  B(L-4.28,-3.43,roof+3.05,8.76,7.07,.15,white)
+  B(L/2,.06,roof+1.24,L-.32,.18,2.54,0xd3d0c1)
+  Q(L/2,.159,roof+1.32,L-.66,1.86,0x596d77)
+  for(let i=1;i<4;i++)B(.33+(L-.66)*i/4,.18,roof+1.32,.065,.084,1.86,finish)
+  for(let j=0;j<o.floors;j++){
+   const floor=o.elev+j*3.3
+   for(let k=0;k<5;k++)B(L/2,.053,floor+.24+k*.61,L,.126,.103,0xd4d1c2)
+   B(L/2,.078,floor+1.64,L-.72,.16,1.04,0x475760)
+   for(let i=0;i<3;i++)Q(L/2+(i-1)*.84,.17,floor+1.64,.76,.87,0x617782)
+   B(L/2,.18,floor+1.64,L-.72,.09,.052,white)
+  }
+  return true
+ }
+ if(X>-.8||Y>.14||L<7.1||L>7.65)return false
+ for(let j=0;j<o.floors;j++){
+  const floor=o.elev+j*3.3
+  B(L/2,.016,floor,L,.038,.033,0xbebcad)
+  for(const dx of [-.46,.46])for(const dz of [-.38,.38]){
+   const u=L*.73+dx,z=floor+1.67+dz
+   B(u,.029,z,.441,.115,.441,0x888b80)
+   Q(u,.092,z,.309,.309,0x3d4b4f)
+   B(u,.088,z-.214,.48,.159,.061,white)
+  }
+ }
+ return true
+}
+
 // The two residential entrance screens are aligned to the surveyed stair paths.
 export function dormGates(){
  group('文馨居 · 步道门廊')

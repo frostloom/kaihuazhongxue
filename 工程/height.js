@@ -1,15 +1,26 @@
 import {approachHeight,approaches,nearSteps} from './approachPlan.js'
 export function smooth(a,b,v){let t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t)}
-// Project the long plaza stair onto its run and its outward normal.
-const len=Math.hypot(63.1,21.9),ux=63.1/len,uy=21.9/len
-export const stairOffset=(x,y)=>uy*(x+79.5)-ux*(y+40.2)
-const along=(x,y)=>ux*(x+79.5)+uy*(y+40.2)
+// 图书馆平面 270D5、270D8、270CD。弧形踏步的外缘，网格和步行共用。
+export function libraryCurve(t){
+ const [x,y,c,branch]=t<.1446?[53.6618,-1.3921,-2671.19593,-1]:t<.5171?[19.3636,11.4729,-.4587,1]:[3.7425,1.4228,1668.68034,1]
+ const p=x*Math.cos(t)+y*Math.sin(t)
+ return p+branch*Math.sqrt(Math.max(0,p*p+c))
+}
+export const libraryRamp=[[.868,.998,.7,.30],[.998,1.027,.3,.3],[1.027,1.137,.3,-.105]]
 export function plazaStair(x,y,previous){
  const route=approachHeight(x,y,previous)
  if(route!==null)return route
- const d=stairOffset(x,y),u=along(x,y)
- if(d<-.31||d>=1.72||u<0||u>len)return null
- return d<=.02?.065:-.15*(1+Math.floor((d-.02)/.34))
+ if(x> -92||x< -125||y>11||y< -46)return null
+ const t=Math.atan2(-3.25-y,-75.6-x),r=Math.hypot(x+75.6,y+3.25)
+ if(t>=-.28&&t<=.868&&r<=49){
+  const d=libraryCurve(t)-r
+  if(d<=1.8)return Math.max(ground(x,y),.70-.15*Math.min(5,Math.max(0,Math.ceil(d/.3)-1)))
+ }
+ const offset=r-44.5+2.5*(t-.868)
+ if(offset>=0&&offset<=1.42)for(const [a,b,z,h] of libraryRamp){
+  if(t>=a&&t<=b)return Math.max(ground(x,y),z+(h-z)*(t-a)/(b-a))
+ }
+ return null
 }
 export function outdoorPassable(x,y,previous){
  if(!(x>=33&&x<92&&y>-132&&y<36)||!nearSteps(x,y,1.4))return true
@@ -23,18 +34,14 @@ export function ground(x,y){
  const terrace=3.65+.55*smooth(-122,-106,y)+1.95*smooth(-101,-73,y)+.3*smooth(-67,-38,y)+.20*smooth(145,171,x)
  const food=smooth(84,111,x)*4.2+.70
  const campus=(.65+.32*smooth(-31,-22,x))*smooth(5,50,y)-smooth(-71,-38,y)*smooth(-80,-118,x)*.2-1.05*smooth(-51,-77,x)*smooth(-69,-96,y)*smooth(-184,-154,y)
- // 崇化广场东南缘长阶梯：踏面下沿与前庭之间是一条低 0.9 m 的通道。
- const d=stairOffset(x,y),u=along(x,y)
- const swale=-.9*smooth(-.38,.37,d)*(1-smooth(4.7,7.1,d))*smooth(-2,0,u)*(1-smooth(len,len+2,u))
- let z=campus+(terrace*(1-smooth(-30,-9,y))+food*smooth(-30,-9,y)-campus)*east*(1-smooth(31,48,y))+swale
+ let z=campus+(terrace*(1-smooth(-30,-9,y))+food*smooth(-30,-9,y)-campus)*east*(1-smooth(31,48,y))
  const blend=(target,w)=>{z+=(target-z)*w}
- if(x<0){
-  blend(-.46,smooth(-81,-77,x)*smooth(-65,-69,x)*smooth(-55,-50,y)*smooth(-46,-48,y))
- }else if(x>27&&x<107&&y>-142&&y<46){
+ if(x>27&&x<108&&y>-142&&y<46){
   // The west/south forecourt is 1.10 m below the refectory floor. Keep it level below the stairs.
   blend(-.4,smooth(28,36,x)*smooth(46.9,41.2,x)*smooth(-15,-5,y)*smooth(41,31,y))
   blend(-.4,smooth(30,42,x)*smooth(79,67,x)*smooth(-24,-14,y)*smooth(-1.5,-4.2,y))
-  blend(.01,smooth(67,79,x)*smooth(105,92,x)*smooth(-24,-17,y)*smooth(-9,-14,y))
+  // 思源楼南门从高台地进入二层。
+  blend(4.4,smooth(67,82,x)*smooth(108,94,x)*smooth(-29,-17,y)*smooth(-4,-9.5,y))
   if(y< -48){
    let target=Infinity,weight=0
    for(const a of approaches){

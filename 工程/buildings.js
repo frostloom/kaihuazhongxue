@@ -1,5 +1,5 @@
 import {boulevard} from './boulevard.js'
-import {dormEnd,dormRails,dormGates} from './dorm.js'
+import {dormEnd,dormCore,dormRails,dormGates} from './dorm.js'
 import {library} from './library.js'
 import calligraphy from './calligraphy.json'
 import {spine} from './spine.js'
@@ -243,6 +243,32 @@ function frame(a,b){
  const Q=(u,d,z,w,h,c)=>face([P(u-w/2,d,z-h/2),P(u+w/2,d,z-h/2),P(u+w/2,d,z+h/2),P(u-w/2,d,z+h/2)],c)
  return {L,A,X,Y,P,B,Q}
 }
+// The dining elevations use broad bays of nine lights and a continuous transom.
+// Reserve the stair and entrance bays for the physical doors in steps.js.
+function diningFront({L,B,Q},count,storeys,entrances){
+ const pitch=L/count
+ for(const [level,floor] of storeys){
+  const height=[4.2,3.9,4.5][level]
+  B(L/2,.105,floor+height-.18,L+.12,.39,.33,ivory)
+  B(L/2,.196,floor+height-.388,L+.06,.165,.071,0x89897e)
+  for(let i=0;i<=count;i++)B(i*pitch,.061,floor+height/2,.33,.29,height-.31,0xac614a)
+  for(let i=0;i<count;i++){
+   const u=pitch*(i+.5),w=pitch-.52,entry=entrances[level]?.[i]
+   if(entry===false)continue
+   const bottom=level===0?1.01:.88,top=height-.69,h=top-bottom
+   for(let j=0;j<9;j++){
+    const x=u+(j-4)*w/9
+    if(entry&&Math.abs(x-entry)<2.22)continue
+    B(x,.046,floor+bottom+h/2,w/9,.105,h,0x46545a)
+    Q(x,.104,floor+bottom+h*.312,w/9-.059,h*.607-.042,glass[(i+j+level)%glass.length])
+    Q(x,.104,floor+bottom+h*.813,w/9-.059,h*.323,0x78919a)
+    B(x,.134,floor+bottom+h*.631,w/9,.058,.065,0xb7bdb5)
+    B(x,.102,floor+bottom-.078,w/9,.277,.116,ivory)
+    B(x-w/18,.106,floor+bottom+h/2,.046,.069,h,0xb6b9b1)
+   }
+  }
+ }
+}
 function walls(o){
  let {pts:p,floors:f,h,elev:z,cat:k,id}=o
  // The dining-hall plan shows an open recess for the south exterior stair and its upper landing.
@@ -255,16 +281,58 @@ function walls(o){
  // 思源楼改造图：西区为原砖红色面砖屋面，东区为浅灰屋面（卫星图可见成排集热板）。
   const roofC=isFood&&id==='food2'?0x9b5c4c:isFood?0xa7aca5:isDorm?0xbcbcb0:roof
  slab(p,base,ht,bg,roofC)
+ if(id==='food3'){
+  // The third floor spans the recessed entrance. Carry the roof and collectors
+  // over the two lower flights instead of leaving the south-west panels floating.
+  box(64.68,-6.71,11,7.54,6.42,4.6,bg)
+  box(64.68,-6.71,8.674,7.74,6.56,.265,ivory)
+  for(const [a,b] of [[[60.91,-3.5],[60.91,-9.92]],[[60.91,-9.92],[68.45,-9.92]]]){
+   const F=frame(a,b)
+   diningFront(F,1,[[2,8.8]],{})
+   F.B(F.L/2,-.084,ht+.44,F.L+.07,.255,.93,ivory)
+   F.B(F.L/2,-.087,ht+.91,F.L+.12,.35,.105,white)
+  }
+ }
  for(let [a,b] of edges(p)){
   let F=frame(a,b),{L,A,X,Y,P,B,Q}=F
   if(L<.12)continue
+  if(id==='food2'&&Y<-.95&&L>30){
+   // The upper flight opens onto the terrace between the two returns.
+   for(const [lo,hi] of [[0,a[1]-21.13],[a[1]-19.24,L]]){
+    B((lo+hi)/2,-.084,ht+.44,hi-lo,.255,.93,ivory)
+    B((lo+hi)/2,-.087,ht+.91,hi-lo,.35,.105,white)
+   }
+   diningFront(F,5,[[0,.7],[1,4.9]],{0:{2:a[1]-14.22,4:a[1]-.83},1:{1:a[1]-21.16,2:a[1]-21.16}})
+   continue
+  }
+  if(id==='food3'&&L<8&&b[1]<-3){
+   if(X>.95)diningFront(F,1,[[0,.7],[1,4.9]],{})
+   continue
+  }
   B(L/2,-.084,ht+.44,L+.07,.255,.93,ivory)
   B(L/2,-.087,ht+.91,L+.12,.35,.105,white)
+  if(id==='food3'&&X>.95&&L>29){
+   // The east half is set into the hillside. The south entrance is on level two.
+   diningFront(F,5,[[0,.7],[1,4.9],[2,8.8]],{0:{1:false,2:false,3:false,4:false},1:{2:86.34-a[0]}})
+   const u=86.34-a[0]
+   B(u,.053,6.34,3.39,.187,2.90,railing)
+   for(let j=0;j<4;j++){
+    const x=u+(j-1.5)*.823
+    Q(x,.164,6.14,.772,2.32,0x526b74)
+    Q(x,.164,7.535,.772,.343,0x79959f)
+    B(x,.176,5.085,.796,.052,.262,0x808e8a)
+    B(x,.176,5.994,.796,.062,.048,0xc6c7bc)
+    B(x+(j%2?-.292:.292),.221,6.10,.034,.073,.54,0xd9d4c9)
+   }
+   B(u,1.27,8.307,7.74,3,.24,ivory)
+   B(u,2.754,8.353,7.81,.09,.162,stone)
+   continue
+  }
   if(L<2)continue
   const long=L>24
-  if(isDorm&&dormEnd(o,F,word))continue
+  if(isDorm&&(dormCore(o,F)||dormEnd(o,F,word)))continue
   let balcony=isDorm&&X>.55&&L>10
-  const gallery=(isDorm&&X<-.72&&L>6.8)||(isFood&&X<-.72&&L>28)
+  const gallery=isDorm&&X<-.72&&L>6.8
   let depth=gallery?1.68:balcony?1.42:.26
   const n=max(1,round((L-.22)/(gallery&&isDorm?7.2:isDorm?3.6:isFood?4.2:4)))
   const width=(L-.26)/n
@@ -276,15 +344,6 @@ function walls(o){
    if(isDorm&&(gallery||balcony)){
     if(!j&&gallery)B(L/2,depth/2,floor-.12,L+.04,depth+.16,.29,white)
     dormRails(o,F,floor,depth,n,width,balcony)
-   }else if(j>0&&gallery){
-    B(L/2,depth+.01,floor+1.065,L,.092,.082,railing)
-    B(L/2,depth+.01,floor+.83,L,.052,.043,railing)
-    B(L/2,depth+.01,floor+.286,L,.058,.054,railing)
-    B(L/2,depth+.02,floor+.11,L,.155,.22,ivory)
-    for(let x=.13;x<L;x+=.207){
-     const post=.033
-     Q(x,depth+.025,floor+.646,post,.828,railing)
-    }
    }
    for(let i=0;i<n;i++){
     const u=.13+width*(i+(balcony?.338:.5)),w=width*(balcony?.56:gallery?.84:isDorm?.7:isFood?.92:.8)
@@ -369,10 +428,6 @@ function walls(o){
     ;[...o.name.slice(0,3)].forEach((t,i)=>word(t,...P(u,.68),ht-1.12-i*2.38,1.53,A,0xfff2cd))
     B(L/2,1.27,z+3.55,min(L*.36,10),3,.27,ivory)
     for(let r=0;r<3;r++)B(L/2,2-r*.23,z+.05+r*.105,9-r*.18,4-r*.46,.13,stone)
-  }
-  if(isFood&&id==='food3'&&X>.95&&L>29){
-   // 南立面入口挑檐。下方的踏步与行走面共用室外台阶剖面。
-   B(L/2,1.27,z+3.55,min(L*.3,9),3,.27,ivory)
   }
  }
  if(k==='teacher'){

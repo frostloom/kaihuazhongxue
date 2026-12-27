@@ -78,27 +78,44 @@ def outdoor(link,material):
         q=(b-a).to_track_quat('Z','Y')
         mat=Matrix.Translation((a+b)/2)@q.to_matrix().to_4x4()
         paint(bmesh.ops.create_cone(bm,cap_ends=k>=8,segments=k,radius1=r,radius2=r,depth=(b-a).length,matrix=mat),c)
-    cube(0,2.879,.946,.874,.861,.41,(.029,.091,.125))
-    cube(0,2.82,1.89,.266,.305,1.95,green)
-    cube(0,2.82,1.694,.36,.411,1.11,(.022,.119,.163))
-    cube(0,2.61,1.911,.186,.014,.042,pale)
+    # The local floor is zero. Keep both ends planted on the imported inlay.
+    pad=bpy.data.meshes['篮球场 · 硅胶面层']
+    level=max((p for p in pad.polygons if p.normal.z>.99),key=lambda p:p.area).center.z
+    blue=(.022,.119,.163)
+    cube(0,2.879,.205,.874,.861,.41,(.029,.091,.125))
+    cube(0,2.82,1.34,.266,.305,1.94,green)
+    cube(0,2.82,.965,.36,.411,1.11,blue)
+    cube(0,2.61,1.111,.186,.014,.042,pale)
+    for h in (.5,1.42):cube(0,2.82,h,.368,.42,.04,(.016,.067,.103))
+    # Pivot pins, paired arms and rear mounting rails. The previous upper arm
+    # started above the post and the diagonal braces stopped behind the board.
+    for h in (1.75,2.21):
+        pipe((-.192,2.82,h),(.192,2.82,h),.048,chrome,12)
+        for s in (-1,1):pipe((s*.192,2.82,h),(s*.209,2.82,h),.057,green,6)
+    cube(0,.495,3.255,.316,.082,.633,green)
     for d in [-1,1]:
-        pipe((d*.091,2.86,2.55),(d*.092,.47,3.81),.066,green)
-        pipe((d*.09,2.84,3.01),(d*.09,.487,4.308),.068,green)
-        pipe((d*.111,1.46,3.75),(d*.72,.49,4.59),.027,chrome)
-        pipe((d*.11,1.55,3.27),(d*.72,.49,3.768),.031,green)
-        cube(d*.885,.416,4.235,.046,.128,1.094,green)
-        cube(d*.296,.346,4.095,.046,.022,.468,rim)
-    cube(0,.42,4.235,1.79,.076,1.05,(.68,.77,.778))
-    for h in [3.703,4.767]:cube(0,.416,h,1.80,.13,.046,green)
-    for h in [3.87,4.318]:cube(0,.344,h,.638,.024,.043,rim)
-    cube(0,.29,3.846,.214,.178,.043,rim)
+        for sign in [-1,1]:
+            pipe((d*.295,2.82+.304*sign,.409),(d*.295,2.82+.304*sign,.437),.031,chrome,6)
+        pipe((d*.132,2.82,1.75),(d*.092,.49,3.01),.066,green)
+        pipe((d*.132,2.82,2.21),(d*.09,.49,3.508),.068,green)
+        pipe((d*.107,1.46,2.968),(d*.72,.49,3.79),.027,chrome)
+        pipe((d*.11,1.55,2.437),(d*.72,.49,2.968),.031,green)
+        cube(d*.72,.488,3.435,.052,.08,.983,green)
+        for h in (2.968,3.79):
+            pipe((d*.72,.367,h),(d*.72,.527,h),.019,chrome,8)
+        cube(d*.885,.416,3.435,.046,.128,1.094,green)
+        cube(d*.296,.373,3.295,.046,.022,.468,rim)
+    cube(0,.42,3.435,1.79,.076,1.05,(.68,.77,.778))
+    for h in [2.903,3.967]:cube(0,.416,h,1.80,.13,.046,green)
+    for h in [3.07,3.518]:cube(0,.373,h,.638,.024,.043,rim)
+    cube(0,.29,3.046,.214,.19,.043,rim)
+    cube(0,.361,3.014,.215,.048,.153,rim)
     def cord(i,row):
         a=2*pi*(i+.5*row)/12
         r=[.23,.206,.177,.144,.14][row]
-        return (r*cos(a),r*sin(a),3.85-row*.098)
+        return (r*cos(a),r*sin(a),3.05-row*.098)
     for i in range(32):
-        p=lambda j:(.232*cos(2*pi*j/32),.232*sin(2*pi*j/32),3.85)
+        p=lambda j:(.232*cos(2*pi*j/32),.232*sin(2*pi*j/32),3.05)
         pipe(p(i),p(i+1),.012,rim)
     for k in range(4):
         for i in range(12):
@@ -115,5 +132,5 @@ def outdoor(link,material):
         for col in range(start,5):
             for sign in [-1,1]:
                 o=link(bpy.data.objects.new(m.name,m),'04 · 文体场馆')
-                o.location=(-185.71+17*col,56.653+30.5*row+sign*11.755,0)
+                o.location=(-185.71+17*col,56.653+30.5*row+sign*11.755,level)
                 o.rotation_euler.z=pi if sign<0 else 0

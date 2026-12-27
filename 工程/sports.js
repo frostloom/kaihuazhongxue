@@ -1,4 +1,6 @@
 import {trainingHall,poolEquipment} from './trainingHall.js'
+import {ShapeUtils,Vector2} from 'three'
+import {courtPad,courtLevel} from './courtPlan.js'
 // CAD metres. East and north are the two plan axes, Z is relative to 121.80 m.
 export function sports({group,box,beam,slab,tube,rod,face}) {
   const pi=Math.PI, white=0xfff9eb, metal=0x516878, iron=0xb4c5c7;
@@ -410,12 +412,22 @@ export function sports({group,box,beam,slab,tube,rod,face}) {
   group('篮球场 · 硅胶面层','hardcourt');
   // The eleven 90-degree dop_02110402 inserts use 15 by 28 metre courts,
   // a trapezoidal key and a 6.255 m arc. The model follows those dimensions.
-  const pad=[[-196.54,40.17],[-107.71,40.15],[-107.19,163.65],[-127.33,163.86],
-    [-127.39,133.55],[-156.54,133.61],[-156.61,103.4],[-179.06,103.54],
-    [-179.18,73.34],[-196.42,73.39]];
-  slab(pad,.34,.725,0x588b7b);
-  // Paint is flush with the wearing course. No raised slabs or curbs on the play surface.
-  function line(a,b,w=.064,c=white,z=.806){
+  // Cut the courts out of one level wearing course. Stacking coloured boxes
+  // left a 75 mm lip at every sideline, particularly visible in grazing light.
+  const surrounds=[]
+  const atFloor=pts=>pts.map(([x,y])=>[x,y,courtLevel])
+  const rect=(x,y,w,h)=>[[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]]
+  function inlay(boundary,holes,tint){
+    const ring=p=>p.map(([x,y])=>new Vector2(x,y))
+    const points=atFloor(boundary.concat(...holes))
+    for(const tri of ShapeUtils.triangulateShape(ring(boundary),holes.map(ring)))
+      face(tri.map(i=>points[i]),tint)
+  }
+  for(let i=0;i<courtPad.length;i++){
+    const a=courtPad[i],b=courtPad[(i+1)%courtPad.length]
+    face([[...a,.27],[...b,.27],[...b,courtLevel],[...a,courtLevel]],0x657d75)
+  }
+  function line(a,b,w=.064,c=white,z=courtLevel+.004){
     const dx=b[0]-a[0],dy=b[1]-a[1],scale=w/2/Math.hypot(dx,dy)
     const at=(p,k)=>[p[0]-dy*scale*k,p[1]+dx*scale*k,z]
     face([at(a,-1),at(b,-1),at(b,1),at(a,1)],c)
@@ -426,14 +438,19 @@ export function sports({group,box,beam,slab,tube,rod,face}) {
   }
   for(let row=0;row<3;row++) for(let col=[0,1,3][row];col<5;col++){
     const x=-185.71+17*col, y=56.653+30.5*row;
-    block(x,y,.725,15.88,29.08,.04,0x407f82);
-    block(x,y,.765,15,28,.035,0x588da2);
+    const edge=rect(x,y,7.94,14.54),court=rect(x,y,7.5,14)
+    surrounds.push(edge)
+    inlay(edge,[court],0x407f82)
+    const field=[]
     line([x-7.5,y],[x+7.5,y]);
     arcLine(x,y,1.8,0,2*pi,48)
     for(const s of [-1,1]){
       const end=y+14*s, free=y+8.537*s, basket=y+11.755*s
-      const key=[[x-2.625,end],[x+2.625,end],[x+1.8,free],[x-1.8,free]].map(p=>[...p,.802])
-      face(s===1?key.reverse():key,0xc97b58)
+      const key=[[x-2.625,end],[x+2.625,end],[x+1.8,free],[x-1.8,free]]
+      if(s===1)key.reverse()
+      face(atFloor(key),0xc97b58)
+      field.push([x+s*7.5,end],[x+s*2.625,end],[x+s*1.8,free],
+                 [x-s*1.8,free],[x-s*2.625,end],[x-s*7.5,end])
       line([x+s*7.5,y-14],[x+s*7.5,y+14])
       line([x-7.5,end],[x+7.5,end])
       for(const j of [-1,1]){
@@ -450,14 +467,40 @@ export function sports({group,box,beam,slab,tube,rod,face}) {
       arcLine(x,basket,6.255,-s*pi/2-1.53,-s*pi/2+1.53,52)
       // Stanchions, nets, and boards are one linked Blender mesh, placed after import.
     }
+    inlay(field,[],0x588da2)
   }
+  inlay(courtPad,surrounds,0x588b7b)
   group('篮球场 · 边沟和场边休息凳')
-  for(const [x,a,b] of [[-106.97,42,161],[-196.25,41,73],[-178.94,74,103],[-156.35,104,132]]){
-    block(x,(a+b)/2,.703,.31,b-a,.045,0x566464)
-    for(let t=a+.4;t<b;t+=.81)block(x,t,.748,.282,.752,.016,0x899191)
+  // Follow the survey's slight skew. Keep the grates just inside the pad.
+  function sideX(i,y){
+    const [x0,y0]=courtPad[i],[x1,y1]=courtPad[(i+1)%courtPad.length]
+    return x0+(y-y0)*(x1-x0)/(y1-y0)
   }
+  for(const i of [1,3,5,7,9]){
+    const a=Math.min(courtPad[i][1],courtPad[(i+1)%courtPad.length][1])+.32
+    const b=Math.max(courtPad[i][1],courtPad[(i+1)%courtPad.length][1])-.32
+    const at=y=>[sideX(i,y)+(i===1?-.25:.25),y]
+    line(at(a),at(b),.294,0x3d4c4b,courtLevel+.002)
+    const n=Math.ceil((b-a)/.8),pitch=(b-a)/n
+    for(let k=0;k<n;k++){
+      const y=a+(k+.5)*pitch
+      line(at(y-pitch*.49),at(y+pitch*.49),.266,0x889492,courtLevel+.004)
+      for(const u of [-.065,.065]){
+        const slot=v=>[at(v)[0]+u,v]
+        line(slot(y-pitch*.41),slot(y+pitch*.41),.035,0x384645,courtLevel+.006)
+      }
+    }
+  }
+  // CAD 4A5 and 5D2 mark the eastern strip as a fire lane. Keep it clear.
   for(const y of [50,66,87,102,115,130,147]){
-    for(const k of [-1,1])block(-105.42,y+.86*k,.648,.53,.122,.418,0x707c78)
-    for(let k=-2;k<=2;k++)block(-105.42+k*.106,y,1.067,.094,2.38,.06,0x995b3d)
+    const x=sideX(1,y)-.99
+    for(const k of [-1,1]){
+      block(x,y+.86*k,courtLevel,.475,.126,.39,0x707c78)
+      block(x,y+.86*k,courtLevel+.39,.514,.132,.038,0x495956)
+    }
+    for(let k=-2;k<=2;k++){
+      block(x+k*.106,y,courtLevel+.428,.094,2.38,.046,k%2?0xa3704e:0x995b3d)
+      for(const s of [-1,1])tube(x+k*.106,y+s*.86,courtLevel+.473,.009,.009,.003,iron,6)
+    }
   }
 }

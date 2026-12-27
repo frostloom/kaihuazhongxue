@@ -29,6 +29,28 @@ export function shadeMap(gl){
   f.addColorStop(0,'#000a');f.addColorStop(.24,'#0005');f.addColorStop(1,'#0000')
   ctx.fillStyle=f;ctx.fillRect(x-r,-y-r,r*2,r*2)
  }
+ // Keep occlusion in red. Rasterise the GLB ground cover into the two free
+ // channels so that patches survive as mipmaps beyond the mesh draw distance.
+ const image=ctx.getImageData(0,0,2048,2048),pixels=image.data
+ for(let i=0;i<pixels.length;i+=4)pixels[i+1]=pixels[i+2]=0
+ const footprints=gl.meshes.map(mesh=>{
+  const p=mesh.primitives[0],key=gl.materials[p.material].name
+  if(key!=='verge'&&key!=='floret')return
+  const {min,max}=gl.accessors[p.attributes.POSITION]
+  return {channel:key==='verge'?1:2,radius:.25*(max[0]-min[0]+max[2]-min[2])}
+ })
+ for(const node of gl.nodes){
+  const shape=footprints[node.mesh]
+  if(!shape)continue
+  const u=1024+3.2*node.translation[0],v=1024+3.2*node.translation[2]
+  const r=.52+1.6*shape.radius*(node.scale[0]+node.scale[2])
+  for(let y=Math.max(0,Math.floor(v-r));y<Math.min(2048,v+r);y++)
+   for(let x=Math.max(0,Math.floor(u-r));x<Math.min(2048,u+r);x++){
+    const w=1-((x+.5-u)**2+(y+.5-v)**2)/(r*r)
+    if(w>0)pixels[(y*2048+x)*4+shape.channel]+=255*w*w
+   }
+ }
+ ctx.putImageData(image,0,0)
  return new T.CanvasTexture(ctx.canvas)
 }
 // Leaf sprays radiate from the terminal shoots in the exported bare geometry.

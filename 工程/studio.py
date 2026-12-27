@@ -44,7 +44,7 @@ def shader(nt, bs, col, role):
     bs.location=(130,260)
     nt.nodes.get('Material Output').location=(750,220)
     base=col.outputs[0]
-    if role in ['ginkgo','bloom','maple','goldleaf','green','camphor','pine','grass']:
+    if role in ['ginkgo','bloom','maple','goldleaf','green','camphor','pine','grass','verge']:
         tone=node(nt,'MixRGB',-255,580)
         tone.blend_type='MULTIPLY'
         tone.name=tone.label='季节叶色'
@@ -92,6 +92,26 @@ def shader(nt, bs, col, role):
         bump.inputs['Strength'].default_value=strength
         link(signal,bump.inputs['Height'])
         link(bump.outputs[0],bs.inputs['Normal'])
+        if role=='grass':
+            # Blend the blades into the mottled soil at both walking and aerial scales.
+            noise=node(nt,'TexNoise',-812,-645)
+            noise.inputs['Scale'].default_value=.84
+            noise.inputs['Detail'].default_value=6.5
+            noise.inputs['Roughness'].default_value=.71
+            link(coord.outputs['Object'],noise.inputs['Vector'])
+            patch=node(nt,'ValToRGB',-427,-647)
+            lo,hi=patch.color_ramp.elements
+            lo.position=.29
+            lo.color=(.29,.40,.25,1)
+            hi.position=.72
+            hi.color=(1.03,.91,.69,1)
+            link(noise.outputs['Fac'],patch.inputs[0])
+            tint=node(nt,'MixRGB',-17,560)
+            tint.blend_type='MULTIPLY'
+            tint.inputs[0].default_value=.91
+            link(mix.outputs[0],tint.inputs[1])
+            link(patch.outputs[0],tint.inputs[2])
+            link(tint.outputs[0],bs.inputs['Base Color'])
         if role=='paving':
             # Dry mineral, dark capillary patches and barely wet reflective grain.
             damp=node(nt,'TexNoise',-1080,-655)
@@ -309,8 +329,10 @@ def presets(scene,camera,P,materials,sun):
       ('寝室南侧石阶',(62.4,-127.47,1.67),(74.7,-126.73,2.73),30,'秋'),
       ('秋日银杏大道',P(22.4,1.24,1.22),P(44,2.46,1.67),27,'秋')
     ]
-    fall={'ginkgo':(2.9,1.05,.058),'maple':(2.2,.21,.15),'goldleaf':(1.85,.68,.16),'green':(1.15,.75,.42),'grass':(.92,.66,.48)}
+    fall={'ginkgo':(2.9,1.05,.058),'maple':(2.2,.21,.15),'goldleaf':(1.85,.68,.16),'green':(1.15,.75,.42),'grass':(.81,.78,.59),'bloom':(.52,.91,.18)}
     summer={'ginkgo':(.49,.68,.77),'camphor':(.72,.83,.66),'bloom':(.29,1.15,.2),'grass':(.69,.88,.85)}
+    fall['verge']=(1.13,.91,.66)
+    summer['verge']=(.73,.92,.78)
     scene.frame_start=1
     scene.frame_end=len(shots)
     for f,(label,eye,at,lens,season) in enumerate(shots,1):
@@ -321,7 +343,7 @@ def presets(scene,camera,P,materials,sun):
         for role,mat in materials.items():
             s=mat.node_tree.nodes.get('季节叶色')
             if s:
-                factor={'夏':summer,'秋':fall,'冬':{'grass':(1,.69,.54)}}.get(season,{}).get(role,(1,1,1))
+                factor={'夏':summer,'秋':fall,'冬':{'grass':(1,.69,.54),'verge':(.85,.66,.47)}}.get(season,{}).get(role,(1,1,1))
                 s.inputs[2].default_value=(*factor,1)
                 s.inputs[2].keyframe_insert('default_value',frame=f)
         sun.data.energy={'夏':3.25,'秋':4.1,'春':3.7,'冬':1.78}[season]
@@ -342,7 +364,7 @@ def presets(scene,camera,P,materials,sun):
             for f,shot in enumerate(shots,1):
                 ob.hide_render=shot[-1]!='秋'
                 ob.keyframe_insert('hide_render',frame=f)
-        if ob.name.startswith('月季 · 花冠'):
+        if ob.name.startswith('月季 · 花冠') or (ob.name.startswith('花境') and '分布' in ob.name):
             spring=ob.name.startswith('月季 · 花冠 · 春')
             for f,shot in enumerate(shots,1):
                 ob.hide_render=shot[-1]=='冬' or (spring and shot[-1]!='春')

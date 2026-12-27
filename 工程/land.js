@@ -1,7 +1,7 @@
 import {surroundings,districtMask} from './surroundings.js'
 import {avenue,planting,local} from './avenue.js'
 import {group,copy,rand,unit,cross,sub,mix,tint,ring,add,tube,slab,box,beam,face,rod,pi,pick,cos,sin,hypot,min,max,round,abs,edges,atan2} from './mesh.js'
-import {ground,smooth,stairOffset} from './height.js'
+import {ground,smooth} from './height.js'
 import {nearSteps} from './approachPlan.js'
 import {outdoorSteps} from './steps.js'
 import {perimeter} from './perimeter.js'
@@ -128,6 +128,38 @@ function orchard(){
    }
   }
  }
+ // Restore omitted survey points first, then fill only the larger gaps on the garden plan.
+ // A separate pass leaves the spacing of the two ginkgo rows unchanged.
+ let filled=0
+ // Orthophoto shows a wooded bank south of the dining terrace. Stagger the
+ // understorey here and on the west side of the dormitory entrances.
+ const bankTrees=[[79,-28],[86,-24],[96,-27],[102,-25],[91,-32],[73,-25],
+  [53,-59],[59,-61],[51,-83],[57,-90],[61,-83],[68,-95],[65,-88],[49,-64]]
+ for(const [x,y,kind] of [...trees,...bankTrees]){
+  const [s,r]=local(x,y)
+  if((s>-12&&s<181&&r>-5&&r<20)||nearSteps(x,y,2.25)||y< -198||
+     (x>4&&x<133&&y>53&&y<223)||hypot(x-117.3,y+229.35)<25)continue
+  if(seen.concat(grove).some(([u,v])=>hypot(x-u,y-v)<(kind==='new'?6.7:kind?4.65:3.45)))continue
+  if(!islands.some(([p,...holes])=>[[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>
+    inside(x+a,y+b,p)&&!holes.some(h=>inside(x+a,y+b,h)))))continue
+  tree(x,y,ground(x,y)+.04,pick([1,1,1,2,2,3,4,5,6]),.56+rand()*.28)
+  seen.push([x,y]);filled++
+ }
+ console.log('Infill trees',filled)
+ // Groups under the trees, concentrated on the bank south of 思源楼 and
+ // along the wooded court margins. Only plant inside the lawn polygons.
+ const clusters=[[78,-22],[88,-27],[96,-23],[102,-29],[48,-34],[39,-57],
+  [53,-63],[60,-61],[50,-80],[56,-82],[63,-92],[64,-85],[70,-94],
+  [56,-87],[71,-113],[92,-121],[60,-139],[120,-91],[-124,36],[-136,36],
+  [-160,35],[-184,31],[-97,104],[-96,131],[-96,150],[-79,33],[-65,38]]
+ for(const [cx,cy] of clusters){
+  for(let j=0;j<32;j++){
+   const x=cx+rand()*8-4,y=cy+rand()*4-2
+   if(nearSteps(x,y,1.2)||!islands.some(([p,...holes])=>inside(x,y,p)&&!holes.some(h=>inside(x,y,h))))continue
+   const h=.35+.58*rand()
+   copy(bushes[j%7===0?1:j%3?0:2],x,y,ground(x,y)-.05,h,rand()*pi,h*.91,h*.95)
+  }
+ }
 }
 export function landscape(){land();outdoorSteps();scenery();perimeter();orchard()}
 
@@ -139,9 +171,6 @@ function groundFace(p,c,dz=0){
   const d=hypot(...sub(u,v))
   if(d>large){large=d;i=j}
  }
- // Keep the mesh under the stone treads, including faces that span the entire shallow channel.
- const nearStair=large>.5 && max(a[0],b[0],c1[0])>-83 && min(a[0],b[0],c1[0])<-11 &&
-    p.some(q=>stairOffset(...q)>-.7) && p.some(q=>stairOffset(...q)<7.3)
  // Match the subdivision on shared edges. Using the triangle centroid could leave
  // an open seam opposite the first flight of steps on the sloped dormitory paths.
  let refine=0
@@ -154,9 +183,9 @@ function groundFace(p,c,dz=0){
    }
   }
  }
- if(large>5.2||nearStair||refine){
+ if(large>5.2||refine){
   const u=p[i],v=p[(i+1)%3],w=p[(i+2)%3],m=mix(u,v,.5)
-  if(nearStair||refine||large>32||abs(ground(...u)-ground(...v))>.03||abs(ground(...m)-ground(...u))>.025){
+  if(refine||large>32||abs(ground(...u)-ground(...v))>.03||abs(ground(...m)-ground(...u))>.025){
    groundFace([u,m,w],c,dz);groundFace([m,v,w],c,dz);return
   }
  }
@@ -188,25 +217,33 @@ function land(){
  group('铺装 · 校道与崇化广场','paving')
  for(let p of soil.paving)groundFace(p,0xc6c6bd)
  group('绿地 · 庭院','grass')
- for(let p of soil.greens)groundFace(p,0x92b26a,.055)
+ for(let p of soil.greens)groundFace(p,0x7c9952,.055)
  group('路缘石')
  for(let [p] of islands)for(let [a,b] of edges(p))if((local(...a)[0]>170||local(...a)[1]<4||local(...a)[1]>10)&&hypot(...sub(b,a))>.36)contour(a,b,.055,5,.127,0xd2cdbb)
- // Stone inlays in the square and the two rows of planting beds along the avenue.
- group('崇化广场 · 旗台')
- // Diagonal stair-edge of the square: trim the inlay grid so it stops at the stair line.
- const stairY=x=>-40.2+.3471*(x+79.5)
+ // 图 1054D–10552 的平行铺装线与卫星影像的浅色斜带。总图未标长阶或高差。
+ // 让东南侧与 C 栋前场齐平，保留分块石材和可研第 13 页可见的灰色分隔线。
+ group('崇化广场 · 东南铺装带','paving')
+ const A=[-79.5,-40.2],B=[-16.4,-18.3],ang=atan2(B[1]-A[1],B[0]-A[0])
+ const nx=sin(ang),ny=-cos(ang),segs=27,segL=hypot(...sub(B,A))/segs
+ for(let i=0;i<segs;i++){
+  const [x,y]=mix(A,B,(i+.5)/segs)
+  for(const d of [.34,1.02,1.7]){
+   box(x+d*nx,y+d*ny,-.019,segL-.012,.673,.054,tint(0xd9d6cc,1+.031*sin(i*13+d*7)),ang)
+  }
+ }
+ const borderY=x=>A[1]+(x-A[0])*nx/-ny
  for(let j=0;j<2;j++)for(let i=-4;i<=4;i++){
   let x=-65,y=-12
   if(j===0){
-   const ya=max(-36,stairY(x+i*7)+.45)
-   if(ya<12)box(x+i*7,(ya+12)/2,.011,.16,12-ya,.021,0x81949c)
+   const ya=max(-36,borderY(x+i*7)+.05)
+   if(ya<12)box(x+i*7,(ya+12)/2,-.014,.16,12-ya,.039,0x81949c)
   }else{
    const yy=y+i*6
-   const xb=yy<stairY(-37)?min(-37,(yy+40.2)/.3471-79.5-.45):-37
-   if(xb>-93)box((-93+xb)/2,yy,.014,xb+93,.15,.019,0x81949c)
+   const xb=min(-37,A[0]-(yy-A[1])*ny/nx-.21)
+   if(xb>-93)box((-93+xb)/2,yy,-.013,xb+93,.15,.039,0x81949c)
   }
  }
- for(const [r,c,h] of [[9,0xb4b4ac,.036],[8.5,0xe5d8c6,.052],[6.4,0xa9b4b7,.075],[6.1,0xd3ccbb,.092]])tube(-65,-12,.019,r,r,h,c,48)
+ group('崇化广场 · 旗台')
  // Flag-raising platform（2026 总图：4.74 × 2.97 m 旋转台体，长轴 SSE，北、西、南三面短台阶；
  // 可研 p-20 实拍：暗红板饰台身 + 深色勒脚、浅色石栏杆与柱头、白石踏步与斜扶手、白旗杆）。
  {
@@ -302,27 +339,6 @@ function land(){
    }
    star(5,5,3,0)
    for(const [u,v] of [[10,2],[12,4],[12,7],[10,9]])star(u,v,1,atan2(5-u,v-5))
-  }
- }
- // Long stair from 崇化广场 down to the teaching-building forecourt（卫星图：沿广场东南缘的白色长阶梯，
- // 约 67 m、宽约 2 m，分格接缝清楚；自广场及顶沿石向下 5 级白花岗岩踏步，下到低 0.9 m 的前庭通道）。
- group('崇化广场 · 东南长阶梯')
- {
-  const A=[-79.5,-40.2],B=[-16.4,-18.3],ang=atan2(B[1]-A[1],B[0]-A[0]),len=hypot(B[0]-A[0],B[1]-A[1])
-  const nx=(B[1]-A[1])/len,ny=-(B[0]-A[0])/len
-  const segs=27,segL=len/segs,gap=.008
-  for(let k=0;k<5;k++){
-   const top=-.15*(k+1),d0=.02+k*.34
-   for(let s=0;s<segs;s++){
-    const t=(s+.5)/segs-.5
-    box(A[0]+(B[0]-A[0])*.5+(B[0]-A[0])*t+nx*(d0+.17),A[1]+(B[1]-A[1])*.5+(B[1]-A[1])*t+ny*(d0+.17),(top-1.03)/2,segL-gap,.34,1.03+top,0xf0ede4,ang)
-    if(k===0)box(A[0]+(B[0]-A[0])*.5+(B[0]-A[0])*t+nx*(d0+.155),A[1]+(B[1]-A[1])*.5+(B[1]-A[1])*t+ny*(d0+.155),top+.006,segL-gap,.055,.014,0xd2cec2,ang)
-   }
-  }
-  // 顶沿石（广场边，略高出台面），同样按 2.4 m 分格
-  for(let s=0;s<segs;s++){
-   const t=(s+.5)/segs-.5
-   box(A[0]+(B[0]-A[0])*.5+(B[0]-A[0])*t-nx*.15,A[1]+(B[1]-A[1])*.5+(B[1]-A[1])*t-ny*.15,-.475,segL-gap,.35,1.08,0xf5f2ea,ang)
   }
  }
 }

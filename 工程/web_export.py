@@ -1,12 +1,15 @@
 """Export the current Blender campus, preserving editable instances and seasonal mesh names.
 The viewer's compact glTF profile uses one primitive per mesh, vertex colours, no textures.
 """
-import json,struct
+import json,struct,sys
 from collections import defaultdict
 from pathlib import Path
 import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
+if __name__=='__main__':
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+from journey import chapters
 
 def array(data,prop,n,dtype='f'):
     a=np.empty(len(data)*n,dtype=dtype)
@@ -40,6 +43,7 @@ def export(output):
         'scene':0,'scenes':[{'name':'浙江省开化中学','nodes':[]}],
         'extensionsUsed':['KHR_mesh_quantization'],'extensionsRequired':['KHR_mesh_quantization'],
         'nodes':[],'meshes':[],'materials':[],'bufferViews':[],'accessors':[]}
+    gl['asset']['extras']={'chapters':chapters()}
     binary=bytearray()
     def attr(a,component,kind,**args):
         view={'buffer':0,'byteOffset':len(binary),'byteLength':a.nbytes}
@@ -56,7 +60,7 @@ def export(output):
             bs=m.node_tree.nodes.get('Principled BSDF')
             gl['materials'].append(dict(name=role,pbrMetallicRoughness=dict(
                 metallicFactor=bs.inputs['Metallic'].default_value,roughnessFactor=bs.inputs['Roughness'].default_value)))
-            if role.startswith('hedge') or role in ('verge','fallen'):gl['materials'][-1]['doubleSided']=True
+            if role.startswith('hedge') or role in ('verge','fallen','floret'):gl['materials'][-1]['doubleSided']=True
             if role in ('rainWater','wetStone'):
                 # Red encodes depth. Tint and attenuate it for standard glTF viewers.
                 water=gl['materials'][-1]
@@ -72,7 +76,10 @@ def export(output):
             angles=array(m.attributes['转角'].data,'vector',3)[:,2]/2
             scales=array(m.attributes['比例'].data,'vector',3)[:,[0,2,1]]
             for p,a,s in zip(pos,angles,scales):
-                instances[m['prototype']].append(dict(translation=p.tolist(),rotation=[0,float(np.sin(a)),0,float(np.cos(a))],scale=s.tolist()))
+                # Millimetre precision keeps the many grass transforms compact.
+                instances[m['prototype']].append(dict(translation=[round(float(v),3) for v in p],
+                    rotation=[0,round(float(np.sin(a)),7),0,round(float(np.cos(a)),7)],
+                    scale=[round(float(v),4) for v in s]))
         elif 'web_role' in m and not obj.get('原型'):
             p,q,s=obj.matrix_world.decompose()
             instances[m].append(dict(translation=[p.x,p.z,-p.y],rotation=[q.x,q.z,-q.y,q.w],scale=[s.x,s.z,s.y]))
