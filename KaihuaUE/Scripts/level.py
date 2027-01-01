@@ -28,7 +28,9 @@ def lights():
     sc=sky.static_mesh_component
     sc.set_static_mesh(assets.load_asset('/Engine/BasicShapes/Sphere'))
     sc.set_material(0,material('sky'))
+    sc.set_collision_profile_name('NoCollision')
     sc.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
+    sky.set_actor_enable_collision(False)
     sc.set_cast_shadow(False)
     sky.set_actor_scale3d(u.Vector(5000,5000,5000))
     key=make(u.DirectionalLight,'Autumn | 银杏午后','00_Light',u.Vector(0,0,3500),u.Rotator(pitch=-32,yaw=-61))
@@ -95,6 +97,9 @@ def place():
             c.set_static_mesh(sm)
             c.add_instances([transform(n) for n in batch],False,False,False)
             assert c.get_instance_count()==len(batch)
+        # A merged campus mesh can enclose the entire avenue in one convex hull.
+        c.set_collision_profile_name('NoCollision')
+        c.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
         if r in ('fallen','rainWater','wetStone','verge','floret','pool','river','window','insidePane') or r.startswith('forest'):
             c.set_cast_shadow(False)
         if r in ('verge','floret'):c.set_cull_distances(6000,9300)

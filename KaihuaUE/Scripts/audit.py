@@ -5,6 +5,8 @@ sys.path.insert(0,str(Path(__file__).parent))
 from level import *
 assert ls.load_level(worldpath)
 all_objects=actors.get_all_level_actors()
+sky,=[a for a in all_objects if a.get_actor_label().startswith('Clouds |')]
+assert not sky.get_actor_enable_collision()
 cams=sorted([a for a in all_objects if isinstance(a,u.CineCameraActor)],key=lambda a:a.get_actor_label())
 assert len(cams)==len(chapters)==12
 counts={}
@@ -15,6 +17,7 @@ for a in all_objects:
     if not name[:3].isdigit():continue
     i=int(name[:3])
     c=a.get_component_by_class(u.StaticMeshComponent)
+    assert c.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION,name
     sm=c.get_editor_property('static_mesh')
     assert sm==assets.load_asset(path(i)) and c.get_material(0)==material(role(i)),name
     size=c.get_instance_count() if isinstance(c,u.InstancedStaticMeshComponent) else 1
