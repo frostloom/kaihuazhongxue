@@ -96,7 +96,7 @@ function leafTexture(ginkgo=false){
  return map
 }
 const clusters=new Map()
-export function canopy(o){
+export function canopy(o,coverage){
  const m=o.material, fan=m.name==='ginkgo'
  if(!clusters.has(fan))clusters.set(fan,leafTexture(fan))
  const positions=[],normals=[],colors=[],uvs=[],indices=[],a=o.geometry.attributes
@@ -113,7 +113,7 @@ export function canopy(o){
    V.crossVectors(U,D).normalize()
    if(V.dot(axis)<0)V.negate()
    N.set(P.x*.6,.51+(P.y-(fan?6:4.4))*.23,P.z*.6).addScaledVector(D,.52).normalize()
-   const factor=(fan?1.07:1.33)+rand()*.64
+   const factor=((fan?1.07:1.33)+rand()*.64)*(.79+.25*T.MathUtils.smoothstep(P.y,2,fan?10:8))
    const center=P.clone().addScaledVector(D,radius*.43)
    for(let [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
     const p=center.clone().addScaledVector(U,x*radius).addScaledVector(V,y*radius)
@@ -127,7 +127,7 @@ export function canopy(o){
  const g=new T.BufferGeometry()
  for(let [key,data,size] of [['position',positions,3],['normal',normals,3],['color',colors,3],['uv',uvs,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,size))
  g.setIndex(indices)
- let mat=new T.MeshLambertMaterial({map:clusters.get(fan),vertexColors:true,alphaTest:.36,side:T.DoubleSide})
+ let mat=new T.MeshLambertMaterial({map:clusters.get(fan),vertexColors:true,alphaTest:.36,alphaToCoverage:coverage,side:T.DoubleSide})
  mat.color=m.color;mat.name=m.name
  for(let j=0;j<o.count;j++){
   let hue=rand(),gain=.69+rand()*.42
@@ -137,13 +137,57 @@ export function canopy(o){
  mat.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`
    float farLod=smoothstep(22.,190.,length(vViewPosition));
-   if(diffuseColor.a<mix(.35,.066,farLod))discard;
-   diffuseColor.rgb*=1.+farLod*.47;
+   float cutoff=mix(.35,.066,farLod);
+   #ifdef ALPHA_TO_COVERAGE
+    float width=clamp(fwidth(diffuseColor.a)*.42,.002,cutoff*.85);
+    diffuseColor.a=smoothstep(cutoff-width,cutoff+width,diffuseColor.a);
+    if(diffuseColor.a<=.01)discard;
+   #else
+    if(diffuseColor.a<cutoff)discard;
+   #endif
+   diffuseColor.rgb*=1.+farLod*.21;
   `)
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal *= faceDirection;')
-  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*.16;\n#include <opaque_fragment>')
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   #if NUM_DIR_LIGHTS > 0
+    vec3 lightDir=directionalLights[0].direction;
+    float through=max(0.,dot(-normalize(vViewPosition),lightDir));
+    float back=smoothstep(-.1,.86,-dot(normal,lightDir));
+    outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.018+.105*back*through*through);
+   #endif
+   #include <opaque_fragment>`)
  }
  o.geometry.dispose();o.geometry=g;o.material=mat
+}
+// Each falling fan comes to rest on an actual Blender leaf on the avenue.
+export function fallingFans(source,scene){
+ const count=24,leaf=new T.Object3D()
+ const batch=new T.InstancedMesh(source.geometry,source.material,count)
+ batch.receiveShadow=true;batch.frustumCulled=false
+ batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ scene.add(batch)
+ const paths=Array.from({length:count},(_,i)=>{
+  const matrix=new T.Matrix4()
+  source.getMatrixAt(Math.floor((i+.5)*source.count/count),matrix)
+  matrix.decompose(leaf.position,leaf.quaternion,leaf.scale)
+  return {end:leaf.position.clone(),scale:leaf.scale.clone(),rest:leaf.quaternion.clone(),
+          phase:rand(),rate:.11+rand()*.07,height:4+rand()*3}
+ })
+ return (time,visible)=>{
+  batch.visible=visible
+  if(!visible)return
+  paths.forEach(({end,scale,rest,phase,rate,height},i)=>{
+   const t=(time*rate+phase)%1,angle=6.283*phase+t*15
+   const drift=T.MathUtils.smoothstep(1-t,0,.23)
+   leaf.position.set(end.x+drift*(.64*Math.sin(angle)-1+t),
+    end.y+height*(1-t)+.1*drift*Math.sin(2*angle),end.z+.51*drift*Math.cos(.74*angle))
+   leaf.rotation.set(Math.sin(angle)*.94,angle*.47,Math.cos(angle*1.18)*.66,'YXZ')
+   leaf.quaternion.slerp(rest,1-drift)
+   leaf.scale.copy(scale).multiplyScalar(T.MathUtils.smoothstep(t,0,.085))
+   leaf.updateMatrix();batch.setMatrixAt(i,leaf.matrix)
+  })
+  batch.instanceMatrix.needsUpdate=true
+ }
 }
 // Compact distant foliage. Each tree contains overlapping textured boughs
 // at several angles so its outline holds up both at eye level and from above.

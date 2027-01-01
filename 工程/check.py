@@ -8,8 +8,11 @@ with sync_playwright() as pw:
  phone='phone' in sys.argv
  viewport={'width':390,'height':844} if phone else {'width':1440,'height':900}
  page=b.new_page(viewport=viewport,device_scale_factor=1,has_touch=phone)
- page.on('console',lambda m:log(m.type,m.text[:500]) if m.type in ('error','warning') else None)
  errors=[]
+ def console(m):
+  if m.type in ('error','warning'):log(m.type,m.text[:500])
+  if 'Shader Error' in m.text:errors.append(m.text)
+ page.on('console',console)
  def report(e):
   log('pageerror',str(e),e.stack[:500] if e.stack else '')
   errors.append(str(e))
@@ -61,6 +64,47 @@ with sync_playwright() as pw:
    page.keyboard.press('Escape')
    page.wait_for_selector('#cinema',state='hidden')
    log('Film to campus',page.evaluate('window.__pos()'))
+  elif arg=='versions':
+   page.locator('#film').click()
+   movie=page.locator('#movie')
+   buttons=page.locator('#versions button')
+   def version(name,paused):
+    page.wait_for_function("""paused=>{
+     let v=document.querySelector('#movie')
+     return !v.seeking&&v.readyState>=2&&v.paused===paused&&!document.querySelector('#chapter').disabled
+    }""",arg=paused,timeout=15000)
+    assert page.locator('#versions [aria-pressed=true]').inner_text()==name
+    src,t,d=movie.evaluate('v=>[decodeURI(v.currentSrc),v.currentTime,v.duration]')
+    assert src.endswith('清水湾的风'+('·UE5' if name=='UE5' else '')+'.mp4')
+    assert abs(d-48.8)<.05
+    log(name,'paused',paused,t)
+    return t
+   version('Blender',False)
+   movie.evaluate('v=>{v.pause();v.currentTime=9.7}')
+   buttons.nth(1).click()
+   assert abs(version('UE5',True)-9.7)<.04
+   assert page.locator('#chapter').input_value()=='2'
+   assert page.locator('#strip').evaluate('el=>el.scrollWidth<=el.clientWidth')
+   page.wait_for_timeout(1000) # Let the native seek indicator fade before capturing.
+   shot('testUE5SwitchPhone' if phone else 'testUE5Switch')
+   movie.evaluate('v=>v.play()')
+   buttons.first.click()
+   assert 9.69<=version('Blender',False)<11.9
+   movie.evaluate('v=>{v.pause();v.currentTime=9.7}')
+   buttons.nth(1).click()
+   version('UE5',True)
+   movie.evaluate('v=>v.src=URL.createObjectURL(new Blob(["invalid"],{type:"video/mp4"}))')
+   page.locator('#missing').wait_for(state='visible')
+   assert 'UE5.mp4' in page.locator('#missing').inner_text()
+   buttons.first.click()
+   assert abs(version('Blender',True)-9.7)<.04
+   buttons.nth(1).click()
+   version('UE5',True)
+   page.locator('#here').click()
+   sync()
+   assert page.locator('#spot strong').inner_text()=='雨后大道'
+   assert movie.evaluate('v=>v.paused')
+   log('UE5 to campus',page.evaluate('window.__pos()'))
   elif arg=='chapters':
    from journey import chapters
    for i,cut in enumerate(chapters()):
@@ -77,6 +121,7 @@ with sync_playwright() as pw:
     x,z,y=page.evaluate('window.__pos()')
     assert max(abs(a-b) for a,b in zip((x,y,z),cut['track'][frame][0]))<.015,(i,frame,x,y,z)
     assert page.locator('#places button.on b').text_content()==str(cut['place']+1).zfill(2)
+    if cut['name']=='银杏大道':shot('testFilmAvenue')
     log('Chapter',i+1,cut['name'],x,y,z)
   elif arg=='coverage':
    labels=page.locator('#places button').all_text_contents()

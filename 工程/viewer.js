@@ -5,7 +5,7 @@ import {daylight} from './light.js'
 import {surfaceMaterial,panorama,panoramaLookup,texturesReady,sunDirection} from './surface.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
-import {canopy,shadeMap,grove} from './foliage.js'
+import {canopy,shadeMap,grove,fallingFans} from './foliage.js'
 import {ground,plazaStair,outdoorPassable} from './height.js'
 import {piers,desks} from './galleryPlan.js'
 import buildings from '../考据/cad/buildings.json'
@@ -139,7 +139,7 @@ scene.add(sky)
 let ambientMap
 const frost={value:0}
 const materials={},clickable=[],treeGroups=[],roseGroups=[]
-const litter=[],groundTiles=[]
+const litter=[],groundTiles=[],falling=[]
 // Tile Blender's plants so distant grass is culled in every reflection and shadow pass.
 function groundCover(g,m,role,nodes,name){
  const cells=new Map(),matrix=new T.Matrix4(),pos=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3()
@@ -159,7 +159,7 @@ function groundCover(g,m,role,nodes,name){
  }
 }
 const tintPal={
- ginkgo:[0xa1bd54,0x719544,0xffc636,0x856c47],
+ ginkgo:[0xa1bd54,0x719544,0xffa72e,0x856c47],
  camphor:[0x58854b,0x42633e,0x586d43,0x4d7265],
  green:[0x89aa4e,0x53873d,0xaba645,0x95a69a],
  gold:[0xa3c25e,0x659c42,0xd5a13b,0x96a9a1],
@@ -217,7 +217,7 @@ function openModel(buffer){
    if(node.rotation)o.quaternion.fromArray(node.rotation)
    if(node.scale)o.scale.fromArray(node.scale)
   }
-  if(role in originals&&!role.startsWith('forest')&&!role.startsWith('hedge'))canopy(o)
+  if(role in originals&&!role.startsWith('forest')&&!role.startsWith('hedge'))canopy(o,!low&&renderer.capabilities.maxSamples>1)
   if(role.startsWith('forest')||(low&&role.startsWith('hedge')))grove(o)
   else if(role.startsWith('hedge'))o.material.side=T.DoubleSide
   if(role==='fallen'){
@@ -233,6 +233,7 @@ function openModel(buffer){
   if(attraction||(!o.isInstancedMesh&&['solid','granite','bronze','statue','gilding','rock','window','terrazzo','desks','hallScreen','hardcourt','pool'].includes(role)))clickable.push(o)
   scene.add(o)
  })
+ if(!low)for(const leaf of litter)falling.push(fallingFans(leaf,scene))
 }
 
 const geo=new T.BufferGeometry(),dots=new Float32Array(480*3),seeds=Float32Array.from({length:dots.length},()=>Math.random())
@@ -248,7 +249,7 @@ dust.frustumCulled=false;scene.add(dust)
 let season=0,weatherClock=0
 const seasonButtons=$$('footer button')
 const afternoon=new Set([6,7,32,33,34,42,45,46,48])
-function setSeason(i){
+function setSeason(i,filmSun){
  season=i;frost.value=i===3?1:0
  seasonButtons.forEach((b,k)=>{b.classList.toggle('on',i===k);b.setAttribute('aria-pressed',k===i)})
  for(let [role,m] of Object.entries(materials)){
@@ -268,12 +269,16 @@ function setSeason(i){
  sun.color.setHex([0xfff4df,0xfffbe8,0xffe3b9,0xf6faff][i])
  sunVector.set(...[[316,335,112],[225,429,165],[354,292,73],[259,249,204]][i])
  if(i===2&&afternoon.has(selected))sunVector.set(-207,316,244)
- if(selected===40&&i!==3)sunVector.set(-177,72,-245)
+ // The film and the sunset preset share a viewpoint but have different sunlight.
+ const sunset=selected===40&&i!==3&&!filmSun
+ if(sunset)sunVector.set(-177,72,-245)
+ if(filmSun)sunVector.copy(V(...filmSun)).setLength(450)
  key.light.value.copy(sunVector).normalize()
  sun.position.copy(sun.target.position).add(sunVector)
  sun.intensity=[2.62,2.79,3.02,1.99][i]
  ambient.intensity=[1.42,1.47,1.46,1.79][i]
- if(selected===40&&i!==3){
+ if(filmSun&&selected===40)sun.intensity=3.8
+ if(sunset){
   key.top.value.setHex(0x658eaf);key.base.value.setHex(0xffebc7)
   sun.color.setHex(0xffd5a3);sun.intensity=4.29;ambient.intensity=1.38
   scene.fog.color.setHex(0xffedcd)
@@ -633,27 +638,54 @@ function setupFilm(chapters){
  const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
  chapters.forEach(({name,start},i)=>chapter.add(new Option(stamp(start)+'　'+name,i)))
  const current=()=>chapters.findLastIndex(c=>c.start<=movie.currentTime)
+ const versions=$$('#versions button'),missing=$('#missing')
+ const folder=decodeURIComponent(location.pathname).endsWith('/开化中学.html')?'开化中学重建/':''
+ const files=['开化中学·清水湾的风.mp4','开化中学·清水湾的风·UE5.mp4']
+ const sources=files.map(name=>folder+name)
+ let version=0,resumeAt=0,playing=true
+ chapter.disabled=$('#here').disabled=true
+ function loadVersion(i){
+  // Keep the last good position even when a local file is missing or still loading.
+  if(!chapter.disabled){
+   resumeAt=movie.currentTime
+   playing=!movie.paused
+  }
+  version=i
+  versions.forEach((button,k)=>button.setAttribute('aria-pressed',k===i))
+  chapter.disabled=$('#here').disabled=true
+  movie.pause()
+  movie.hidden=false;missing.hidden=true
+  movie.preload='auto';movie.src=sources[i]
+  if(playing)movie.play().catch(()=>{})
+ }
+ versions.forEach((button,i)=>button.onclick=()=>{
+  if(version!==i||movie.error)loadVersion(i)
+ })
  $('#film').onclick=()=>{
   activeKeys.clear();placesUI.hidden=true;$('#menu').classList.remove('on')
   cinema.showModal()
-  if(!movie.src){
-   const shortcut=decodeURIComponent(location.pathname).endsWith('/开化中学.html')
-   movie.src=(shortcut?'开化中学重建/':'')+'开化中学·清水湾的风.mp4'
-  }
-  movie.play().catch(()=>{}) // Native controls remain available if autoplay is disallowed.
+  if(!movie.src||movie.error)loadVersion(0)
+  else movie.play().catch(()=>{})
  }
- movie.onerror=()=>{movie.hidden=true;$('#missing').hidden=false;chapter.disabled=$('#here').disabled=true}
- movie.onloadedmetadata=()=>{chapter.disabled=$('#here').disabled=false}
- chapter.disabled=$('#here').disabled=true
+ movie.onerror=()=>{
+  movie.hidden=true;missing.hidden=false
+  $('#missing span').textContent='无法打开「'+files[version]+'」。可切换版本，或选择本地影片。'
+  chapter.disabled=$('#here').disabled=true
+ }
+ movie.onloadedmetadata=()=>{
+  if(resumeAt)movie.currentTime=Math.min(resumeAt,movie.duration)
+  chapter.disabled=$('#here').disabled=false
+  chapter.selectedIndex=current()
+ }
  $('#localFilm').onchange=e=>{
   const file=e.target.files[0]
   if(!file)return
-  if(movie.src.startsWith('blob:'))URL.revokeObjectURL(movie.src)
-  movie.src=URL.createObjectURL(file)
-  movie.hidden=false;$('#missing').hidden=true
-  movie.play().catch(()=>{})
+  if(sources[version].startsWith('blob:'))URL.revokeObjectURL(sources[version])
+  sources[version]=URL.createObjectURL(file)
+  e.target.value=''
+  loadVersion(version)
  }
- movie.ontimeupdate=()=>{if(document.activeElement!==chapter)chapter.selectedIndex=current()}
+ movie.ontimeupdate=()=>{if(!chapter.disabled&&document.activeElement!==chapter)chapter.selectedIndex=current()}
  chapter.onblur=()=>{chapter.selectedIndex=current()}
  chapter.onchange=()=>{
   const i=chapter.selectedIndex
@@ -665,15 +697,12 @@ function setupFilm(chapters){
   const {place,track,lens,first,fps,sun:light}=chapters[current()]
   const frame=T.MathUtils.clamp(Math.floor(movie.currentTime*fps)-first,0,track.length-1)
   const [eye,aim]=track[frame]
-  cinema.close();go(place,true);setSeason(2)
+  cinema.close();go(place,true);setSeason(2,light)
   camera.position.copy(V(...eye));controls.target.copy(V(...aim))
   // Blender uses a 36 mm gate. Retain the vertical field in wider windows.
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(18/(lens*T.MathUtils.clamp(camera.aspect,1,16/9))))
   camera.updateProjectionMatrix();controls.update()
-  sunVector.copy(V(...light)).setLength(450)
-  sky.material.uniforms.light.value.copy(sunVector).normalize()
-  sun.position.copy(sun.target.position).add(sunVector)
-  filmLight=true;renderer.shadowMap.needsUpdate=true;dirty=true
+  filmLight=true
  }
  $('#return').onclick=()=>cinema.close()
  cinema.onclose=()=>{movie.pause();dirty=true}
@@ -734,9 +763,13 @@ function animate(now){
   fill.position.set(room.xF+1.2,3.77,-room.jY+4.18);fill.intensity=18
   second.position.set(room.xF+9.6,3.85,-room.jY+4.16);second.intensity=9
  }else fill.intensity=second.intensity=0
- dust.visible=close&&!sportsInside&&!inHall&&!room&&!low&&!matchMedia('(prefers-reduced-motion:reduce)').matches
+ const weather=close&&!sportsInside&&!inHall&&!room&&!low&&!matchMedia('(prefers-reduced-motion:reduce)').matches
+ dust.visible=weather&&season!==2
+ const [along,across]=local(x,y)
+ const leaves=weather&&season===2&&p0.y<24&&along> -46&&along<231&&Math.abs(across-4)<68
+ if(dust.visible||leaves){weatherClock+=dt;dirty=true}
+ for(const update of falling)update(weatherClock,leaves)
  if(dust.visible){
-  weatherClock+=dt
   const p=camera.position
   for(let i=0;i<dots.length;i+=3){
    let s=seeds[i],a=s*12+weatherClock*(1+s)
@@ -744,7 +777,7 @@ function animate(now){
    dots[i+2]=p.z+((seeds[i+2]*68+Math.cos(a)*.7-p.z+680)%68)-34
    dots[i+1]=p.y+((seeds[i+1]*32+3200-weatherClock*(season===1?-.08:.72+s*.69)-p.y)%32)-9
   }
-  geo.attributes.position.needsUpdate=true;dirty=true
+  geo.attributes.position.needsUpdate=true
  }
  if(!dirty)return
  let near=walking&&(!flying||camera.position.y<18)?.12:Math.min(7,Math.max(.23,camera.position.y*.032))

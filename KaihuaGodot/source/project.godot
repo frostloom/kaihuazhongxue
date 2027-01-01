@@ -1,0 +1,33 @@
+; Godot 4.7
+config_version=5
+
+[application]
+config/name="开化中学 · 秋日漫游"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(0.031,0.065,0.08,1)
+boot_splash/show_image=false
+boot_splash/fullsize=false
+boot_splash/use_filter=false
+run/max_fps=60
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/size/min_width=640
+window/size/min_height=400
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=3072
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+textures/default_filters/anisotropic_filtering_level=2
+textures/vram_compression/import_s3tc_bptc=true
+environment/defaults/default_clear_color=Color(0.034,0.073,0.102,1)
+
+[debug]
+file_logging/enable_file_logging=false

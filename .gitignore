@@ -7,3 +7,18 @@
 工程/node_modules/
 __pycache__/
 *.pyc
+
+# 引擎产生的本地缓存、临时导入数据及 Windows 发行包
+/KaihuaUE/Binaries/
+/KaihuaUE/Intermediate/
+/KaihuaUE/DerivedDataCache/
+/KaihuaUE/Saved/
+/KaihuaUE/Cache/
+/KaihuaUE/Logs/
+/KaihuaUE/Bridge/
+/KaihuaUE/Play/
+/KaihuaUE/Proofs/Originals/
+/KaihuaGodot/.godot/
+/KaihuaGodot/source/.godot/
+/KaihuaGodot/work/
+/KaihuaGodot/play/*.exe
